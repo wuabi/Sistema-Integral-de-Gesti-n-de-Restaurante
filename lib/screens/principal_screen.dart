@@ -4,6 +4,7 @@ import '../utils/app_colors.dart';
 import '../widgets/menu_lateral.dart';
 import 'dashboard_screen.dart';
 import 'modulo_screen.dart';
+import 'categorias_screen.dart';
 
 class PrincipalScreen extends StatefulWidget {
   const PrincipalScreen({super.key});
@@ -20,7 +21,7 @@ class _PrincipalScreenState extends State<PrincipalScreen> {
       case 0:
         return const DashboardScreen();
       case 1:
-        return const ModuloScreen(
+        return const CategoriasScreen(
           titulo: 'Categorías',
           descripcion: 'Administración de categorías del menú.',
           icono: Icons.category_outlined,
