@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../utils/app_colors.dart';
+
 class MenuLateral extends StatelessWidget {
   final int paginaSeleccionada;
   final Function(int) onSeleccionar;
@@ -10,49 +12,66 @@ class MenuLateral extends StatelessWidget {
     required this.onSeleccionar,
   });
 
-  final Color fondo = const Color(0xFF120B07);
-  final Color dorado = const Color(0xFFE8A838);
+  static const List<Map<String, dynamic>> opciones = [
+    {'titulo': 'Dashboard', 'icono': Icons.dashboard_outlined},
+    {'titulo': 'Categorías', 'icono': Icons.category_outlined},
+    {'titulo': 'Platillos', 'icono': Icons.restaurant_menu},
+    {'titulo': 'Formulario de platillos', 'icono': Icons.edit_note},
+    {'titulo': 'Mesas', 'icono': Icons.table_restaurant_outlined},
+    {'titulo': 'Nuevo pedido', 'icono': Icons.add_shopping_cart},
+    {'titulo': 'Carrito', 'icono': Icons.shopping_cart_outlined},
+    {'titulo': 'Pedidos', 'icono': Icons.receipt_long_outlined},
+    {'titulo': 'Detalle del pedido', 'icono': Icons.description_outlined},
+    {'titulo': 'Cocina', 'icono': Icons.soup_kitchen_outlined},
+    {'titulo': 'Caja y cobros', 'icono': Icons.point_of_sale_outlined},
+    {'titulo': 'Reportes', 'icono': Icons.bar_chart_outlined},
+  ];
 
   @override
   Widget build(BuildContext context) {
-    final opciones = [
-      {'titulo': 'Dashboard', 'icono': Icons.dashboard_outlined},
-      {'titulo': 'Categorías', 'icono': Icons.category_outlined},
-      {'titulo': 'Platillos', 'icono': Icons.restaurant_menu},
-      {'titulo': 'Mesas', 'icono': Icons.table_restaurant_outlined},
-      {'titulo': 'Nuevo pedido', 'icono': Icons.add_shopping_cart},
-      {'titulo': 'Carrito', 'icono': Icons.shopping_cart_outlined},
-      {'titulo': 'Pedidos', 'icono': Icons.receipt_long_outlined},
-      {'titulo': 'Detalle pedido', 'icono': Icons.description_outlined},
-      {'titulo': 'Cocina', 'icono': Icons.soup_kitchen_outlined},
-      {'titulo': 'Caja y cobros', 'icono': Icons.point_of_sale_outlined},
-      {'titulo': 'Reportes', 'icono': Icons.bar_chart_outlined},
-    ];
-
     return Container(
-      width: 245,
-      color: fondo,
+      width: 250,
+      decoration: const BoxDecoration(
+        color: AppColors.charcoal950,
+        border: Border(right: BorderSide(color: AppColors.border)),
+      ),
       child: Column(
         children: [
           const SizedBox(height: 28),
 
-          // Logo y nombre del restaurante.
-          Icon(Icons.local_fire_department, size: 42, color: dorado),
-          const SizedBox(height: 8),
+          // Identidad del restaurante.
+          Container(
+            width: 55,
+            height: 55,
+            decoration: BoxDecoration(
+              border: Border.all(color: AppColors.gold500, width: 1.5),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Icon(
+              Icons.local_fire_department,
+              color: AppColors.gold400,
+              size: 34,
+            ),
+          ),
+
+          const SizedBox(height: 12),
+
           const Text(
             'BRASA & ORO',
             style: TextStyle(
-              color: Color(0xFFE8A838),
-              fontSize: 23,
-              fontWeight: FontWeight.bold,
+              color: AppColors.white,
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
               letterSpacing: 2,
             ),
           ),
+
           const SizedBox(height: 5),
+
           const Text(
             'STEAKHOUSE & PARRILLA',
             style: TextStyle(
-              color: Color(0xFFB9A18A),
+              color: AppColors.gold500,
               fontSize: 9,
               letterSpacing: 2,
             ),
@@ -61,16 +80,16 @@ class MenuLateral extends StatelessWidget {
           const SizedBox(height: 35),
 
           const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 22),
+            padding: EdgeInsets.symmetric(horizontal: 20),
             child: Align(
               alignment: Alignment.centerLeft,
               child: Text(
-                'MENÚ PRINCIPAL',
+                'ADMINISTRACIÓN',
                 style: TextStyle(
-                  color: Color(0xFF9B8068),
+                  color: AppColors.textSecondary,
                   fontSize: 10,
-                  fontWeight: FontWeight.bold,
                   letterSpacing: 1.5,
+                  fontWeight: FontWeight.bold,
                 ),
               ),
             ),
@@ -89,40 +108,43 @@ class MenuLateral extends StatelessWidget {
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 5),
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(10),
                     onTap: () => onSeleccionar(index),
-                    child: Container(
+                    borderRadius: BorderRadius.circular(9),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
+                        horizontal: 13,
                         vertical: 13,
                       ),
                       decoration: BoxDecoration(
                         color: seleccionado
-                            ? const Color(0xFF3A2818)
+                            ? AppColors.charcoal700
                             : Colors.transparent,
-                        borderRadius: BorderRadius.circular(10),
-                        border: seleccionado
-                            ? Border.all(color: const Color(0xFF8B5B24))
-                            : null,
+                        borderRadius: BorderRadius.circular(9),
+                        border: Border.all(
+                          color: seleccionado
+                              ? AppColors.gold600
+                              : Colors.transparent,
+                        ),
                       ),
                       child: Row(
                         children: [
                           Icon(
                             opcion['icono'] as IconData,
+                            size: 19,
                             color: seleccionado
-                                ? dorado
-                                : const Color(0xFFC2B2A1),
-                            size: 20,
+                                ? AppColors.gold400
+                                : AppColors.textSecondary,
                           ),
-                          const SizedBox(width: 13),
+                          const SizedBox(width: 12),
                           Expanded(
                             child: Text(
                               opcion['titulo'] as String,
                               style: TextStyle(
                                 color: seleccionado
-                                    ? dorado
-                                    : const Color(0xFFE0D5CA),
-                                fontSize: 13,
+                                    ? AppColors.gold400
+                                    : AppColors.white,
+                                fontSize: 12,
                                 fontWeight: seleccionado
                                     ? FontWeight.bold
                                     : FontWeight.normal,
@@ -130,13 +152,10 @@ class MenuLateral extends StatelessWidget {
                             ),
                           ),
                           if (seleccionado)
-                            Container(
-                              width: 5,
-                              height: 5,
-                              decoration: BoxDecoration(
-                                color: dorado,
-                                borderRadius: BorderRadius.circular(10),
-                              ),
+                            const Icon(
+                              Icons.circle,
+                              size: 7,
+                              color: AppColors.gold400,
                             ),
                         ],
                       ),
@@ -147,19 +166,19 @@ class MenuLateral extends StatelessWidget {
             ),
           ),
 
-          const Divider(color: Color(0xFF493526), indent: 18, endIndent: 18),
+          const Divider(color: AppColors.border),
 
           const Padding(
             padding: EdgeInsets.all(18),
             child: Row(
               children: [
-                Icon(Icons.restaurant, color: Color(0xFFE8A838), size: 18),
+                Icon(Icons.local_fire_department, color: AppColors.gold500),
                 SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'BRASA & ORO\nSistema de gestión',
+                    'Sistema integral\nBRASA & ORO',
                     style: TextStyle(
-                      color: Color(0xFFB9A18A),
+                      color: AppColors.textSecondary,
                       fontSize: 11,
                       height: 1.5,
                     ),
