@@ -1,0 +1,74 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+import '../models/platillo.dart';
+
+class PlatillosService {
+  final CollectionReference<Map<String, dynamic>> _platillos = FirebaseFirestore
+      .instance
+      .collection('platillos');
+
+  // Obtener todos los platillos en tiempo real.
+  Stream<List<Platillo>> obtenerPlatillos() {
+    return _platillos.snapshots().map((snapshot) {
+      return snapshot.docs.map((documento) {
+        return Platillo.fromMap(documento.id, documento.data());
+      }).toList();
+    });
+  }
+
+  // Obtener un platillo por su ID.
+  Future<Platillo?> obtenerPlatilloPorId(String id) async {
+    final documento = await _platillos.doc(id).get();
+
+    if (!documento.exists) return null;
+
+    return Platillo.fromMap(documento.id, documento.data()!);
+  }
+
+  // Registrar un nuevo platillo.
+  Future<String> agregarPlatillo(Platillo platillo) async {
+    final documento = _platillos.doc();
+
+    await documento.set(platillo.toMap());
+
+    return documento.id;
+  }
+
+  // Actualizar un platillo existente.
+  Future<void> actualizarPlatillo(Platillo platillo) async {
+    if (platillo.id.isEmpty) {
+      throw ArgumentError('El ID del platillo es obligatorio.');
+    }
+
+    await _platillos.doc(platillo.id).update(platillo.toMap());
+  }
+
+  // Cambiar la disponibilidad de un platillo.
+  Future<void> cambiarDisponibilidad(String id, bool disponible) async {
+    await _platillos.doc(id).update({'disponible': disponible});
+  }
+
+  // Verificar si el platillo aparece en algún detalle de pedido.
+  Future<bool> tienePedidosAsociados(String platilloId) async {
+    final resultado = await FirebaseFirestore.instance
+        .collection('detalle_pedidos')
+        .where('platilloId', isEqualTo: platilloId)
+        .limit(1)
+        .get();
+
+    return resultado.docs.isNotEmpty;
+  }
+
+  // Eliminar solamente si no tiene pedidos asociados.
+  Future<void> eliminarPlatillo(String id) async {
+    final tienePedidos = await tienePedidosAsociados(id);
+
+    if (tienePedidos) {
+      throw StateError(
+        'No se puede eliminar el platillo porque está asociado a pedidos.',
+      );
+    }
+
+    await _platillos.doc(id).delete();
+  }
+}

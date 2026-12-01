@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'platillo_form_screen.dart';
+import 'platillos_screen.dart';
 import '../utils/app_colors.dart';
 import '../widgets/menu_lateral.dart';
 import 'dashboard_screen.dart';
@@ -23,13 +25,13 @@ class _PrincipalScreenState extends State<PrincipalScreen> {
       case 1:
         return const CategoriasScreen();
       case 2:
-        return const ModuloScreen(
+        return const PlatillosScreen(
           titulo: 'Platillos',
           descripcion: 'Administración de platillos del restaurante.',
           icono: Icons.restaurant_menu,
         );
       case 3:
-        return const ModuloScreen(
+        return const PlatilloFormScreen(
           titulo: 'Formulario de platillos',
           descripcion: 'Registro y edición de platillos.',
           icono: Icons.edit_note,
