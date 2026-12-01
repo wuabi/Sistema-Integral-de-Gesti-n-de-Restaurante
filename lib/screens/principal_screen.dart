@@ -21,11 +21,7 @@ class _PrincipalScreenState extends State<PrincipalScreen> {
       case 0:
         return const DashboardScreen();
       case 1:
-        return const CategoriasScreen(
-          titulo: 'Categorías',
-          descripcion: 'Administración de categorías del menú.',
-          icono: Icons.category_outlined,
-        );
+        return const CategoriasScreen();
       case 2:
         return const ModuloScreen(
           titulo: 'Platillos',

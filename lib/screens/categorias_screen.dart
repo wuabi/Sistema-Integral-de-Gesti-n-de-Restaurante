@@ -162,7 +162,6 @@ class _CategoriasScreenState extends State<CategoriasScreen> {
                                 descripcion: descripcion,
                                 activo: categoria.activo,
                                 orden: orden,
-                                fechaCreacion: categoria.fechaCreacion,
                               );
 
                               await _servicio.actualizarCategoria(
@@ -178,7 +177,7 @@ class _CategoriasScreenState extends State<CategoriasScreen> {
                               await _servicio.agregarCategoria(nuevaCategoria);
                             }
 
-                            if (!mounted) return;
+                            if (!mounted || !dialogContext.mounted) return;
 
                             Navigator.pop(dialogContext);
                             _mostrarMensaje(

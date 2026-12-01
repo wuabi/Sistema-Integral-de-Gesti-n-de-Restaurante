@@ -6,10 +6,10 @@ class Categoria {
   final int orden;
 
   Categoria({
-    required this.id,
+    this.id = '',
     required this.nombre,
     required this.descripcion,
-    required this.activo,
+    this.activo = true,
     required this.orden,
   });
 
