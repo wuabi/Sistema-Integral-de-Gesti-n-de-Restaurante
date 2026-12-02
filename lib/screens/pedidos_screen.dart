@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/pedido.dart';
 import '../services/pedidos_service.dart';
 import '../utils/app_colors.dart';
+import 'pedido_detalle_screen.dart';
 
 class PedidosScreen extends StatefulWidget {
   const PedidosScreen({super.key});
@@ -243,53 +244,11 @@ class _PedidosScreenState extends State<PedidosScreen> {
   }
 
   void _mostrarDetalle(Pedido pedido) {
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          backgroundColor: AppColors.charcoal800,
-          title: Text(
-            pedido.numeroPedido,
-            style: const TextStyle(
-              color: AppColors.gold300,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _datoDetalle('Cliente', pedido.cliente),
-                _datoDetalle('Mesa', pedido.mesaId),
-                _datoDetalle('Personas', '${pedido.cantidadPersonas}'),
-                _datoDetalle('Estado', _nombreEstado(pedido.estado)),
-                _datoDetalle('Fecha', _formatearFecha(pedido.fechaCreacion)),
-                _datoDetalle(
-                  'Subtotal',
-                  'L ${pedido.subtotal.toStringAsFixed(2)}',
-                ),
-                _datoDetalle(
-                  'Descuento',
-                  'L ${pedido.descuento.toStringAsFixed(2)}',
-                ),
-                _datoDetalle('Total', 'L ${pedido.total.toStringAsFixed(2)}'),
-                if (pedido.observaciones.isNotEmpty)
-                  _datoDetalle('Observaciones', pedido.observaciones),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text(
-                'Cerrar',
-                style: TextStyle(color: AppColors.gold400),
-              ),
-            ),
-          ],
-        );
-      },
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => PedidoDetalleScreen(pedido: pedido),
+      ),
     );
   }
 
