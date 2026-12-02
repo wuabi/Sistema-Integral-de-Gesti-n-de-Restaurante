@@ -1,1 +1,525 @@
+import 'package:flutter/material.dart';
 
+import '../models/mesa.dart';
+import '../services/mesas_service.dart';
+import '../utils/app_colors.dart';
+
+class MesasScreen extends StatefulWidget {
+  const MesasScreen({super.key});
+
+  @override
+  State<MesasScreen> createState() => _MesasScreenState();
+}
+
+class _MesasScreenState extends State<MesasScreen> {
+  final MesasService _servicio = MesasService();
+
+  String _filtro = 'todas';
+
+  void _mostrarMensaje(String mensaje, {bool error = false}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(mensaje),
+        backgroundColor: error ? AppColors.danger : AppColors.charcoal700,
+      ),
+    );
+  }
+
+  Future<void> _cambiarEstado(Mesa mesa) async {
+    final nuevoEstado = mesa.estado == 'fuera_servicio'
+        ? 'disponible'
+        : 'fuera_servicio';
+
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        final accion = nuevoEstado == 'disponible'
+            ? 'habilitar'
+            : 'marcar fuera de servicio';
+
+        return AlertDialog(
+          backgroundColor: AppColors.charcoal800,
+          title: const Text(
+            'Cambiar estado de mesa',
+            style: TextStyle(color: AppColors.gold400),
+          ),
+          content: Text(
+            '¿Deseas $accion la Mesa ${mesa.numero}?',
+            style: const TextStyle(color: AppColors.white),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text(
+                'Cancelar',
+                style: TextStyle(color: AppColors.textSecondary),
+              ),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.gold500,
+                foregroundColor: AppColors.charcoal950,
+              ),
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Confirmar'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmar != true) return;
+
+    try {
+      await _servicio.cambiarEstadoMesa(mesa.id, nuevoEstado);
+
+      _mostrarMensaje(
+        nuevoEstado == 'disponible'
+            ? 'La mesa está disponible nuevamente.'
+            : 'La mesa fue marcada fuera de servicio.',
+      );
+    } catch (e) {
+      _mostrarMensaje(
+        e.toString().contains('ocupada')
+            ? 'No se puede cambiar una mesa ocupada o con pedido asociado.'
+            : 'No se pudo cambiar el estado: $e',
+        error: true,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<List<Mesa>>(
+      stream: _servicio.obtenerMesas(),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Center(
+            child: Text(
+              'Error al cargar las mesas:\n${snapshot.error}',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: AppColors.danger),
+            ),
+          );
+        }
+
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.gold500),
+          );
+        }
+
+        final mesas = snapshot.data ?? [];
+
+        final disponibles = mesas
+            .where((mesa) => mesa.estado == 'disponible')
+            .length;
+
+        final ocupadas = mesas.where((mesa) => mesa.estado == 'ocupada').length;
+
+        final fueraServicio = mesas
+            .where((mesa) => mesa.estado == 'fuera_servicio')
+            .length;
+
+        final mesasFiltradas = mesas.where((mesa) {
+          if (_filtro == 'disponibles') {
+            return mesa.estado == 'disponible';
+          }
+
+          if (_filtro == 'ocupadas') {
+            return mesa.estado == 'ocupada';
+          }
+
+          if (_filtro == 'fuera_servicio') {
+            return mesa.estado == 'fuera_servicio';
+          }
+
+          return true;
+        }).toList();
+
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(28),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Encabezado.
+              const Text(
+                'Administración de mesas',
+                style: TextStyle(
+                  color: AppColors.white,
+                  fontSize: 24,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 7),
+              const Text(
+                'Consulta la disponibilidad y distribución de las mesas.',
+                style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+              ),
+
+              const SizedBox(height: 25),
+
+              // Indicadores.
+              Wrap(
+                spacing: 15,
+                runSpacing: 15,
+                children: [
+                  _indicador(
+                    'Total de mesas',
+                    mesas.length.toString(),
+                    Icons.table_restaurant,
+                    AppColors.gold400,
+                  ),
+                  _indicador(
+                    'Disponibles',
+                    disponibles.toString(),
+                    Icons.check_circle_outline,
+                    AppColors.success,
+                  ),
+                  _indicador(
+                    'Ocupadas',
+                    ocupadas.toString(),
+                    Icons.people_outline,
+                    AppColors.warning,
+                  ),
+                  _indicador(
+                    'Fuera de servicio',
+                    fueraServicio.toString(),
+                    Icons.block_outlined,
+                    AppColors.danger,
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 30),
+
+              // Filtros.
+              Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'DISTRIBUCIÓN DE MESAS',
+                      style: TextStyle(
+                        color: AppColors.gold400,
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 1.5,
+                      ),
+                    ),
+                  ),
+                  SizedBox(
+                    width: 190,
+                    child: DropdownButtonFormField<String>(
+                      initialValue: _filtro,
+                      dropdownColor: AppColors.charcoal700,
+                      decoration: const InputDecoration(
+                        labelText: 'Filtrar por estado',
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                      ),
+                      items: const [
+                        DropdownMenuItem(
+                          value: 'todas',
+                          child: Text('Todas las mesas'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'disponibles',
+                          child: Text('Disponibles'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'ocupadas',
+                          child: Text('Ocupadas'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'fuera_servicio',
+                          child: Text('Fuera de servicio'),
+                        ),
+                      ],
+                      onChanged: (valor) {
+                        if (valor != null) {
+                          setState(() {
+                            _filtro = valor;
+                          });
+                        }
+                      },
+                    ),
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 18),
+
+              if (mesasFiltradas.isEmpty)
+                _estadoVacio()
+              else
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final columnas = constraints.maxWidth >= 1100
+                        ? 4
+                        : constraints.maxWidth >= 750
+                        ? 3
+                        : constraints.maxWidth >= 500
+                        ? 2
+                        : 1;
+
+                    return GridView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: mesasFiltradas.length,
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: columnas,
+                        crossAxisSpacing: 16,
+                        mainAxisSpacing: 16,
+                        mainAxisExtent: 225,
+                      ),
+                      itemBuilder: (context, index) {
+                        return _tarjetaMesa(mesasFiltradas[index]);
+                      },
+                    );
+                  },
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _indicador(String titulo, String valor, IconData icono, Color color) {
+    return Container(
+      width: 195,
+      padding: const EdgeInsets.all(17),
+      decoration: BoxDecoration(
+        color: AppColors.charcoal800,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        children: [
+          Icon(icono, color: color, size: 26),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  valor,
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 23,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                Text(
+                  titulo,
+                  style: const TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 10,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _tarjetaMesa(Mesa mesa) {
+    final colorEstado = switch (mesa.estado) {
+      'disponible' => AppColors.success,
+      'ocupada' => AppColors.warning,
+      'fuera_servicio' => AppColors.danger,
+      _ => AppColors.textSecondary,
+    };
+
+    final textoEstado = switch (mesa.estado) {
+      'disponible' => 'Disponible',
+      'ocupada' => 'Ocupada',
+      'fuera_servicio' => 'Fuera de servicio',
+      _ => mesa.estado,
+    };
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: AppColors.charcoal800,
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: colorEstado.withValues(alpha: 0.45)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 43,
+                height: 43,
+                decoration: BoxDecoration(
+                  color: AppColors.charcoal700,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  Icons.table_restaurant,
+                  color: colorEstado,
+                  size: 24,
+                ),
+              ),
+              const Spacer(),
+              if (mesa.estado != 'ocupada')
+                PopupMenuButton<String>(
+                  color: AppColors.charcoal700,
+                  icon: const Icon(
+                    Icons.more_vert,
+                    color: AppColors.textSecondary,
+                  ),
+                  onSelected: (valor) {
+                    if (valor == 'estado') {
+                      _cambiarEstado(mesa);
+                    }
+                  },
+                  itemBuilder: (context) => [
+                    PopupMenuItem(
+                      value: 'estado',
+                      child: Text(
+                        mesa.estado == 'fuera_servicio'
+                            ? 'Habilitar mesa'
+                            : 'Marcar fuera de servicio',
+                        style: const TextStyle(color: AppColors.white),
+                      ),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+
+          const SizedBox(height: 12),
+
+          Text(
+            'Mesa ${mesa.numero}',
+            style: const TextStyle(
+              color: AppColors.white,
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+
+          const SizedBox(height: 10),
+
+          Row(
+            children: [
+              const Icon(
+                Icons.people_outline,
+                color: AppColors.textSecondary,
+                size: 15,
+              ),
+              const SizedBox(width: 7),
+              Text(
+                'Capacidad: ${mesa.capacidad} personas',
+                style: const TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: 11,
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 7),
+
+          Row(
+            children: [
+              const Icon(
+                Icons.location_on_outlined,
+                color: AppColors.textSecondary,
+                size: 15,
+              ),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  mesa.ubicacion,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 11,
+                  ),
+                ),
+              ),
+            ],
+          ),
+
+          const Spacer(),
+
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+            decoration: BoxDecoration(
+              color: colorEstado.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.circle, color: colorEstado, size: 9),
+                const SizedBox(width: 8),
+                Text(
+                  textoEstado,
+                  style: TextStyle(
+                    color: colorEstado,
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          if (mesa.estado == 'ocupada' && mesa.pedidoActualId != null) ...[
+            const SizedBox(height: 7),
+            Text(
+              'Pedido: ${mesa.pedidoActualId}',
+              style: const TextStyle(color: AppColors.gold400, fontSize: 10),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _estadoVacio() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(40),
+      decoration: BoxDecoration(
+        color: AppColors.charcoal800,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: const Column(
+        children: [
+          Icon(
+            Icons.table_restaurant_outlined,
+            color: AppColors.gold500,
+            size: 45,
+          ),
+          SizedBox(height: 15),
+          Text(
+            'No hay mesas para mostrar',
+            style: TextStyle(
+              color: AppColors.white,
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          SizedBox(height: 7),
+          Text(
+            'No se encontraron mesas con el filtro seleccionado.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+          ),
+        ],
+      ),
+    );
+  }
+}

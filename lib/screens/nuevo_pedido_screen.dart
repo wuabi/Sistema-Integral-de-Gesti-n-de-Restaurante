@@ -1,0 +1,750 @@
+import 'package:flutter/material.dart';
+
+import '../models/detalle_pedido.dart';
+import '../models/mesa.dart';
+import '../models/platillo.dart';
+import '../services/mesas_service.dart';
+import '../services/platillos_service.dart';
+import '../services/pedidos_service.dart';
+import '../utils/app_colors.dart';
+
+class NuevoPedidoScreen extends StatefulWidget {
+  const NuevoPedidoScreen({super.key});
+
+  @override
+  State<NuevoPedidoScreen> createState() => _NuevoPedidoScreenState();
+}
+
+class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
+  final _formKey = GlobalKey<FormState>();
+
+  final _mesasServicio = MesasService();
+  final _platillosServicio = PlatillosService();
+  final _pedidosServicio = PedidosService();
+
+  final _clienteController = TextEditingController();
+  final _personasController = TextEditingController(text: '2');
+  final _observacionesController = TextEditingController();
+  final _busquedaController = TextEditingController();
+
+  String? _mesaId;
+  String _busqueda = '';
+
+  // Guarda el ID de cada platillo y su cantidad.
+  final Map<String, int> _carrito = {};
+
+  bool _guardando = false;
+
+  @override
+  void dispose() {
+    _clienteController.dispose();
+    _personasController.dispose();
+    _observacionesController.dispose();
+    _busquedaController.dispose();
+    super.dispose();
+  }
+
+  double _calcularSubtotal(List<Platillo> platillos) {
+    double subtotal = 0;
+
+    for (final platillo in platillos) {
+      final cantidad = _carrito[platillo.id] ?? 0;
+      subtotal += platillo.precio * cantidad;
+    }
+
+    return subtotal;
+  }
+
+  int get _cantidadArticulos {
+    return _carrito.values.fold(0, (total, cantidad) {
+      return total + cantidad;
+    });
+  }
+
+  void _agregarPlatillo(Platillo platillo) {
+    setState(() {
+      _carrito[platillo.id] = (_carrito[platillo.id] ?? 0) + 1;
+    });
+  }
+
+  void _quitarPlatillo(Platillo platillo) {
+    setState(() {
+      final cantidad = _carrito[platillo.id] ?? 0;
+
+      if (cantidad <= 1) {
+        _carrito.remove(platillo.id);
+      } else {
+        _carrito[platillo.id] = cantidad - 1;
+      }
+    });
+  }
+
+  void _mostrarMensaje(String mensaje, {bool error = false}) {
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(mensaje),
+        backgroundColor: error ? AppColors.danger : AppColors.success,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  Future<void> _confirmarPedido(
+    List<Platillo> platillos,
+    List<Mesa> mesas,
+  ) async {
+    if (!_formKey.currentState!.validate()) return;
+
+    if (_mesaId == null) {
+      _mostrarMensaje('Selecciona una mesa.', error: true);
+      return;
+    }
+
+    if (_carrito.isEmpty) {
+      _mostrarMensaje('Agrega al menos un platillo al pedido.', error: true);
+      return;
+    }
+
+    final mesasEncontradas = mesas.where((mesa) => mesa.id == _mesaId).toList();
+
+    final Mesa? mesaSeleccionada = mesasEncontradas.isEmpty
+        ? null
+        : mesasEncontradas.first;
+
+    if (mesaSeleccionada == null) {
+      _mostrarMensaje(
+        'La mesa seleccionada ya no está disponible.',
+        error: true,
+      );
+      return;
+    }
+
+    final cantidadPersonas = int.tryParse(_personasController.text.trim()) ?? 0;
+
+    if (cantidadPersonas > mesaSeleccionada.capacidad) {
+      _mostrarMensaje(
+        'La mesa admite máximo ${mesaSeleccionada.capacidad} personas.',
+        error: true,
+      );
+      return;
+    }
+
+    final detalles = <DetallePedido>[];
+
+    for (final entrada in _carrito.entries) {
+      final platillosEncontrados = platillos
+          .where((p) => p.id == entrada.key)
+          .toList();
+
+      final Platillo? platillo = platillosEncontrados.isEmpty
+          ? null
+          : platillosEncontrados.first;
+
+      if (platillo == null || !platillo.disponible) {
+        _mostrarMensaje(
+          'Uno de los platillos ya no está disponible.',
+          error: true,
+        );
+        return;
+      }
+
+      detalles.add(
+        DetallePedido(
+          id: '',
+          pedidoId: '',
+          platilloId: platillo.id,
+          nombrePlatillo: platillo.nombre,
+          precioUnitario: platillo.precio,
+          cantidad: entrada.value,
+          subtotal: platillo.precio * entrada.value,
+        ),
+      );
+    }
+
+    setState(() => _guardando = true);
+
+    try {
+      await _pedidosServicio.crearPedido(
+        mesaId: _mesaId!,
+        cliente: _clienteController.text.trim(),
+        cantidadPersonas: cantidadPersonas,
+        detalles: detalles,
+        observaciones: _observacionesController.text.trim(),
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        _carrito.clear();
+        _mesaId = null;
+        _clienteController.clear();
+        _personasController.text = '2';
+        _observacionesController.clear();
+        _guardando = false;
+      });
+
+      _mostrarMensaje('¡Pedido registrado correctamente!');
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() => _guardando = false);
+
+      _mostrarMensaje(
+        e.toString().replaceFirst('Exception: ', ''),
+        error: true,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<List<Mesa>>(
+      stream: _mesasServicio.obtenerMesas(),
+      builder: (context, mesasSnapshot) {
+        if (mesasSnapshot.hasError) {
+          return _mensajeEstado(
+            'No se pudieron cargar las mesas.',
+            Icons.error_outline,
+          );
+        }
+
+        if (!mesasSnapshot.hasData) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.gold400),
+          );
+        }
+
+        final mesas = mesasSnapshot.data!;
+
+        return StreamBuilder<List<Platillo>>(
+          stream: _platillosServicio.obtenerPlatillos(),
+          builder: (context, platillosSnapshot) {
+            if (platillosSnapshot.hasError) {
+              return _mensajeEstado(
+                'No se pudieron cargar los platillos.',
+                Icons.error_outline,
+              );
+            }
+
+            if (!platillosSnapshot.hasData) {
+              return const Center(
+                child: CircularProgressIndicator(color: AppColors.gold400),
+              );
+            }
+
+            final platillos = platillosSnapshot.data!;
+            final disponibles = platillos
+                .where((p) => p.disponible)
+                .where(
+                  (p) =>
+                      p.nombre.toLowerCase().contains(
+                        _busqueda.toLowerCase(),
+                      ) ||
+                      p.descripcion.toLowerCase().contains(
+                        _busqueda.toLowerCase(),
+                      ),
+                )
+                .toList();
+
+            final seleccionados = platillos
+                .where((p) => _carrito.containsKey(p.id))
+                .toList();
+
+            return _construirContenido(
+              mesas,
+              platillos,
+              disponibles,
+              seleccionados,
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _construirContenido(
+    List<Mesa> mesas,
+    List<Platillo> todosLosPlatillos,
+    List<Platillo> disponibles,
+    List<Platillo> seleccionados,
+  ) {
+    final mesasDisponibles = mesas
+        .where((mesa) => mesa.estaDisponible && mesa.pedidoActualId == null)
+        .toList();
+
+    if (_mesaId != null &&
+        !mesasDisponibles.any((mesa) => mesa.id == _mesaId)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          setState(() => _mesaId = null);
+        }
+      });
+    }
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: Form(
+        key: _formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _encabezado(),
+            const SizedBox(height: 24),
+            _seccionDatos(mesasDisponibles),
+            const SizedBox(height: 24),
+            _seccionPlatillos(disponibles),
+            const SizedBox(height: 24),
+            _seccionResumen(seleccionados, todosLosPlatillos, mesas),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _encabezado() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Nuevo pedido',
+          style: TextStyle(
+            color: AppColors.gold300,
+            fontSize: 28,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'Registra un pedido y selecciona los platillos del cliente.',
+          style: TextStyle(color: AppColors.textSecondary, fontSize: 14),
+        ),
+      ],
+    );
+  }
+
+  Widget _seccionDatos(List<Mesa> mesasDisponibles) {
+    return _panel(
+      titulo: 'Información del pedido',
+      icono: Icons.receipt_long,
+      child: Column(
+        children: [
+          DropdownButtonFormField<String>(
+            key: ValueKey(_mesaId),
+            initialValue: _mesaId,
+            dropdownColor: AppColors.charcoal800,
+            style: const TextStyle(color: AppColors.white),
+            decoration: _decoracion('Seleccionar mesa'),
+            items: mesasDisponibles.map((mesa) {
+              return DropdownMenuItem<String>(
+                value: mesa.id,
+                child: Text(
+                  'Mesa ${mesa.numero} · ${mesa.capacidad} personas · ${mesa.ubicacion}',
+                ),
+              );
+            }).toList(),
+            onChanged: _guardando
+                ? null
+                : (valor) {
+                    setState(() => _mesaId = valor);
+                  },
+            validator: (valor) {
+              if (valor == null) {
+                return 'Selecciona una mesa disponible.';
+              }
+              return null;
+            },
+          ),
+          if (mesasDisponibles.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'No hay mesas disponibles en este momento.',
+                  style: TextStyle(color: AppColors.warning),
+                ),
+              ),
+            ),
+          const SizedBox(height: 16),
+          TextFormField(
+            controller: _clienteController,
+            style: const TextStyle(color: AppColors.white),
+            decoration: _decoracion('Nombre del cliente').copyWith(
+              prefixIcon: const Icon(
+                Icons.person_outline,
+                color: AppColors.gold400,
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          TextFormField(
+            controller: _personasController,
+            keyboardType: TextInputType.number,
+            style: const TextStyle(color: AppColors.white),
+            decoration: _decoracion('Cantidad de personas').copyWith(
+              prefixIcon: const Icon(
+                Icons.groups_outlined,
+                color: AppColors.gold400,
+              ),
+            ),
+            validator: (valor) {
+              final cantidad = int.tryParse(valor ?? '');
+
+              if (cantidad == null || cantidad <= 0) {
+                return 'Ingresa una cantidad válida.';
+              }
+
+              return null;
+            },
+          ),
+          const SizedBox(height: 16),
+          TextFormField(
+            controller: _observacionesController,
+            maxLines: 2,
+            style: const TextStyle(color: AppColors.white),
+            decoration: _decoracion('Observaciones (opcional)').copyWith(
+              prefixIcon: const Icon(Icons.notes, color: AppColors.gold400),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _seccionPlatillos(List<Platillo> disponibles) {
+    return _panel(
+      titulo: 'Seleccionar platillos',
+      icono: Icons.restaurant_menu,
+      child: Column(
+        children: [
+          TextField(
+            controller: _busquedaController,
+            style: const TextStyle(color: AppColors.white),
+            decoration: _decoracion('Buscar platillo...').copyWith(
+              prefixIcon: const Icon(Icons.search, color: AppColors.gold400),
+              suffixIcon: IconButton(
+                onPressed: () {
+                  _busquedaController.clear();
+                  setState(() => _busqueda = '');
+                },
+                icon: const Icon(Icons.close, color: AppColors.textSecondary),
+              ),
+            ),
+            onChanged: (valor) {
+              setState(() => _busqueda = valor);
+            },
+          ),
+          const SizedBox(height: 16),
+          if (disponibles.isEmpty)
+            _mensajeEstado(
+              'No hay platillos disponibles para mostrar.',
+              Icons.restaurant,
+            )
+          else
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final ancho = constraints.maxWidth;
+                final columnas = ancho >= 900
+                    ? 3
+                    : ancho >= 580
+                    ? 2
+                    : 1;
+
+                return GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: disponibles.length,
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: columnas,
+                    crossAxisSpacing: 12,
+                    mainAxisSpacing: 12,
+                    mainAxisExtent: 142,
+                  ),
+                  itemBuilder: (context, index) {
+                    final platillo = disponibles[index];
+                    final cantidad = _carrito[platillo.id] ?? 0;
+
+                    return _tarjetaPlatillo(platillo, cantidad);
+                  },
+                );
+              },
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _tarjetaPlatillo(Platillo platillo, int cantidad) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.charcoal900,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: cantidad > 0 ? AppColors.gold500 : AppColors.border,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            platillo.nombre,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: AppColors.white,
+              fontWeight: FontWeight.bold,
+              fontSize: 14,
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            platillo.descripcion,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 11,
+            ),
+          ),
+          const Spacer(),
+          Row(
+            children: [
+              Text(
+                'L ${platillo.precio.toStringAsFixed(2)}',
+                style: const TextStyle(
+                  color: AppColors.gold400,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const Spacer(),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                onPressed: cantidad > 0
+                    ? () => _quitarPlatillo(platillo)
+                    : null,
+                icon: const Icon(Icons.remove_circle_outline),
+                color: AppColors.gold400,
+              ),
+              Text(
+                '$cantidad',
+                style: const TextStyle(
+                  color: AppColors.white,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                onPressed: _guardando ? null : () => _agregarPlatillo(platillo),
+                icon: const Icon(Icons.add_circle_outline),
+                color: AppColors.gold400,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _seccionResumen(
+    List<Platillo> seleccionados,
+    List<Platillo> todosLosPlatillos,
+    List<Mesa> mesas,
+  ) {
+    final subtotal = _calcularSubtotal(todosLosPlatillos);
+
+    return _panel(
+      titulo: 'Resumen del pedido',
+      icono: Icons.shopping_bag_outlined,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (seleccionados.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 18),
+              child: Center(
+                child: Text(
+                  'Todavía no has agregado platillos.',
+                  style: TextStyle(color: AppColors.textSecondary),
+                ),
+              ),
+            )
+          else
+            ...seleccionados.map((platillo) {
+              final cantidad = _carrito[platillo.id]!;
+              final importe = platillo.precio * cantidad;
+
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '${cantidad}x ${platillo.nombre}',
+                        style: const TextStyle(color: AppColors.white),
+                      ),
+                    ),
+                    Text(
+                      'L ${importe.toStringAsFixed(2)}',
+                      style: const TextStyle(
+                        color: AppColors.gold400,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
+          const Divider(color: AppColors.border, height: 28),
+          Row(
+            children: [
+              const Text(
+                'Artículos:',
+                style: TextStyle(color: AppColors.textSecondary),
+              ),
+              const Spacer(),
+              Text(
+                '$_cantidadArticulos',
+                style: const TextStyle(color: AppColors.white),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              const Text(
+                'Subtotal:',
+                style: TextStyle(
+                  color: AppColors.white,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                'L ${subtotal.toStringAsFixed(2)}',
+                style: const TextStyle(
+                  color: AppColors.gold300,
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: _guardando || _carrito.isEmpty
+                  ? null
+                  : () => _confirmarPedido(todosLosPlatillos, mesas),
+              icon: _guardando
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AppColors.charcoal950,
+                      ),
+                    )
+                  : const Icon(Icons.check_circle_outline),
+              label: Text(
+                _guardando ? 'Registrando pedido...' : 'Confirmar pedido',
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.gold500,
+                foregroundColor: AppColors.charcoal950,
+                disabledBackgroundColor: AppColors.charcoal600,
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                textStyle: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _panel({
+    required String titulo,
+    required IconData icono,
+    required Widget child,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: AppColors.charcoal800,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icono, color: AppColors.gold400),
+              const SizedBox(width: 10),
+              Text(
+                titulo,
+                style: const TextStyle(
+                  color: AppColors.gold300,
+                  fontSize: 17,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          child,
+        ],
+      ),
+    );
+  }
+
+  InputDecoration _decoracion(String etiqueta) {
+    return InputDecoration(
+      labelText: etiqueta,
+      labelStyle: const TextStyle(color: AppColors.textSecondary),
+      filled: true,
+      fillColor: AppColors.charcoal900,
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: AppColors.border),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: AppColors.gold500, width: 1.5),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: AppColors.danger),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: AppColors.danger),
+      ),
+    );
+  }
+
+  Widget _mensajeEstado(String mensaje, IconData icono) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(30),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icono, color: AppColors.gold400, size: 38),
+            const SizedBox(height: 12),
+            Text(
+              mensaje,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: AppColors.textSecondary),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -247,7 +247,7 @@ class _PlatilloFormScreenState extends State<PlatilloFormScreen> {
                       const SizedBox(height: 18),
 
                       DropdownButtonFormField<String>(
-                        value: _categoriaId,
+                        initialValue: _categoriaId,
                         dropdownColor: AppColors.charcoal700,
                         decoration: const InputDecoration(
                           labelText: 'Categoría',

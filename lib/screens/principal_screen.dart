@@ -7,6 +7,8 @@ import '../widgets/menu_lateral.dart';
 import 'dashboard_screen.dart';
 import 'modulo_screen.dart';
 import 'categorias_screen.dart';
+import 'mesas_screen.dart';
+import 'nuevo_pedido_screen.dart';
 
 class PrincipalScreen extends StatefulWidget {
   const PrincipalScreen({super.key});
@@ -25,29 +27,13 @@ class _PrincipalScreenState extends State<PrincipalScreen> {
       case 1:
         return const CategoriasScreen();
       case 2:
-        return const PlatillosScreen(
-          titulo: 'Platillos',
-          descripcion: 'Administración de platillos del restaurante.',
-          icono: Icons.restaurant_menu,
-        );
+        return const PlatillosScreen();
       case 3:
-        return const PlatilloFormScreen(
-          titulo: 'Formulario de platillos',
-          descripcion: 'Registro y edición de platillos.',
-          icono: Icons.edit_note,
-        );
+        return const PlatilloFormScreen();
       case 4:
-        return const ModuloScreen(
-          titulo: 'Mesas',
-          descripcion: 'Disponibilidad y administración de mesas.',
-          icono: Icons.table_restaurant_outlined,
-        );
+        return const MesasScreen();
       case 5:
-        return const ModuloScreen(
-          titulo: 'Nuevo pedido',
-          descripcion: 'Registro de pedidos para los clientes.',
-          icono: Icons.add_shopping_cart,
-        );
+        return const NuevoPedidoScreen();
       case 6:
         return const ModuloScreen(
           titulo: 'Carrito',

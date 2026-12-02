@@ -127,7 +127,7 @@ class _PlatillosScreenState extends State<PlatillosScreen> {
                         ),
                         const SizedBox(height: 13),
                         DropdownButtonFormField<String>(
-                          value:
+                          initialValue:
                               categoriasActivas.any(
                                 (categoria) => categoria.id == categoriaId,
                               )
@@ -287,19 +287,24 @@ class _PlatillosScreenState extends State<PlatillosScreen> {
                                 );
                               }
 
-                              if (!mounted) return;
+                              if (!dialogContext.mounted) return;
 
                               Navigator.pop(dialogContext);
+
+                              if (!mounted) return;
                               _mostrarMensaje(
                                 platillo == null
                                     ? 'Platillo registrado correctamente.'
                                     : 'Platillo actualizado correctamente.',
                               );
                             } catch (e) {
+                              if (!dialogContext.mounted) return;
+
                               actualizarDialogo(() {
                                 guardando = false;
                               });
 
+                              if (!mounted) return;
                               _mostrarMensaje(
                                 'No se pudo guardar el platillo: $e',
                                 error: true,
@@ -585,7 +590,7 @@ class _PlatillosScreenState extends State<PlatillosScreen> {
                           SizedBox(
                             width: 190,
                             child: DropdownButtonFormField<String>(
-                              value: _categoriaSeleccionada,
+                              initialValue: _categoriaSeleccionada,
                               dropdownColor: AppColors.charcoal700,
                               decoration: const InputDecoration(
                                 labelText: 'Categoría',
@@ -614,7 +619,7 @@ class _PlatillosScreenState extends State<PlatillosScreen> {
                           SizedBox(
                             width: 190,
                             child: DropdownButtonFormField<String>(
-                              value: _filtroDisponibilidad,
+                              initialValue: _filtroDisponibilidad,
                               dropdownColor: AppColors.charcoal700,
                               decoration: const InputDecoration(
                                 labelText: 'Disponibilidad',

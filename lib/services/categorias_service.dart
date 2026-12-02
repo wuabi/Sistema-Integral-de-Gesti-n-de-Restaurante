@@ -5,16 +5,30 @@ import '../models/categoria.dart';
 class CategoriasService {
   final _coleccion = FirebaseFirestore.instance.collection('categorias');
 
-  // Obtener categorías.
+  // Obtener categorías en tiempo real.
   Stream<List<Categoria>> obtenerCategorias() {
-    return _coleccion
-        .orderBy('orden')
-        .snapshots()
-        .map(
-          (snapshot) => snapshot.docs.map((doc) {
-            return Categoria.fromMap(doc.id, doc.data());
-          }).toList(),
-        );
+    return _coleccion.snapshots().map((snapshot) {
+      final categorias = snapshot.docs.map((doc) {
+        return Categoria.fromMap(doc.id, doc.data());
+      }).toList();
+
+      categorias.sort((a, b) => a.orden.compareTo(b.orden));
+
+      return categorias;
+    });
+  }
+
+  // Obtener categorías una sola vez.
+  Future<List<Categoria>> obtenerCategoriasUnaVez() async {
+    final resultado = await _coleccion.get();
+
+    final categorias = resultado.docs.map((doc) {
+      return Categoria.fromMap(doc.id, doc.data());
+    }).toList();
+
+    categorias.sort((a, b) => a.orden.compareTo(b.orden));
+
+    return categorias;
   }
 
   // Agregar categoría.
