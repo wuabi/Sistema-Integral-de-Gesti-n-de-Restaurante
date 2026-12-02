@@ -9,6 +9,7 @@ import 'modulo_screen.dart';
 import 'categorias_screen.dart';
 import 'mesas_screen.dart';
 import 'nuevo_pedido_screen.dart';
+import 'pedidos_screen.dart';
 
 class PrincipalScreen extends StatefulWidget {
   const PrincipalScreen({super.key});
@@ -41,11 +42,7 @@ class _PrincipalScreenState extends State<PrincipalScreen> {
           icono: Icons.shopping_cart_outlined,
         );
       case 7:
-        return const ModuloScreen(
-          titulo: 'Gestión de pedidos',
-          descripcion: 'Consulta y administración de pedidos.',
-          icono: Icons.receipt_long_outlined,
-        );
+        return const PedidosScreen();
       case 8:
         return const ModuloScreen(
           titulo: 'Detalle del pedido',

@@ -173,4 +173,80 @@ class PedidosService {
 
     return Pedido.fromMap(documento.id, documento.data()!);
   }
+
+  // Cambia el estado de un pedido y libera la mesa si se cancela.
+  Future<void> cambiarEstadoPedido({
+    required String pedidoId,
+    required String nuevoEstado,
+  }) async {
+    const estadosPermitidos = [
+      'en_preparacion',
+      'listo',
+      'entregado',
+      'cancelado',
+    ];
+
+    if (!estadosPermitidos.contains(nuevoEstado)) {
+      throw Exception('El estado solicitado no es válido.');
+    }
+
+    final pedidoRef = _db.collection(_coleccionPedidos).doc(pedidoId);
+
+    await _db.runTransaction((transaccion) async {
+      final pedidoSnapshot = await transaccion.get(pedidoRef);
+
+      if (!pedidoSnapshot.exists) {
+        throw Exception('El pedido no existe.');
+      }
+
+      final pedido = Pedido.fromMap(pedidoSnapshot.id, pedidoSnapshot.data()!);
+
+      final estadoActual = pedido.estado;
+
+      const transiciones = {
+        'pendiente': ['en_preparacion', 'cancelado'],
+        'en_preparacion': ['listo', 'cancelado'],
+        'listo': ['entregado', 'cancelado'],
+        'entregado': [],
+        'pagado': [],
+        'cancelado': [],
+      };
+
+      if (!(transiciones[estadoActual] ?? []).contains(nuevoEstado)) {
+        throw Exception(
+          'No se puede cambiar el pedido de "$estadoActual" a "$nuevoEstado".',
+        );
+      }
+
+      DocumentReference<Map<String, dynamic>>? mesaRef;
+      DocumentSnapshot<Map<String, dynamic>>? mesaSnapshot;
+
+      if (nuevoEstado == 'cancelado') {
+        mesaRef = _db.collection(_coleccionMesas).doc(pedido.mesaId);
+        mesaSnapshot = await transaccion.get(mesaRef);
+      }
+
+      // Las lecturas terminan antes de comenzar las escrituras.
+      transaccion.update(pedidoRef, {
+        'estado': nuevoEstado,
+        if (nuevoEstado == 'cancelado')
+          'fechaCierre': FieldValue.serverTimestamp(),
+      });
+
+      if (nuevoEstado == 'cancelado' &&
+          mesaRef != null &&
+          mesaSnapshot != null &&
+          mesaSnapshot.exists) {
+        final mesa = Mesa.fromMap(mesaSnapshot.id, mesaSnapshot.data()!);
+
+        // Solo libera la mesa si todavía pertenece a este pedido.
+        if (mesa.pedidoActualId == pedidoId) {
+          transaccion.update(mesaRef, {
+            'estado': 'disponible',
+            'pedidoActualId': null,
+          });
+        }
+      }
+    });
+  }
 }
