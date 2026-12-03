@@ -18,6 +18,8 @@ class Pago {
   });
 
   factory Pago.fromMap(String id, Map<String, dynamic> datos) {
+    final fecha = datos['fechaPago'];
+
     return Pago(
       id: id,
       pedidoId: datos['pedidoId'] ?? '',
@@ -25,7 +27,7 @@ class Pago {
       monto: (datos['monto'] as num?)?.toDouble() ?? 0.0,
       montoRecibido: (datos['montoRecibido'] as num?)?.toDouble() ?? 0.0,
       cambio: (datos['cambio'] as num?)?.toDouble() ?? 0.0,
-      fechaPago: (datos['fechaPago'] as dynamic).toDate(),
+      fechaPago: fecha is DateTime ? fecha : fecha.toDate(),
     );
   }
 

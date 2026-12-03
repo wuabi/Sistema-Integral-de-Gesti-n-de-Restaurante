@@ -10,6 +10,8 @@ import 'categorias_screen.dart';
 import 'mesas_screen.dart';
 import 'nuevo_pedido_screen.dart';
 import 'pedidos_screen.dart';
+import 'cocina_screen.dart';
+import 'caja_screen.dart';
 
 class PrincipalScreen extends StatefulWidget {
   const PrincipalScreen({super.key});
@@ -50,13 +52,13 @@ class _PrincipalScreenState extends State<PrincipalScreen> {
           icono: Icons.description_outlined,
         );
       case 9:
-        return const ModuloScreen(
+        return const CocinaScreen(
           titulo: 'Panel de cocina',
           descripcion: 'Seguimiento de pedidos en preparación.',
           icono: Icons.soup_kitchen_outlined,
         );
       case 10:
-        return const ModuloScreen(
+        return const CajaScreen(
           titulo: 'Caja y cobros',
           descripcion: 'Procesamiento de pagos e historial.',
           icono: Icons.point_of_sale_outlined,
