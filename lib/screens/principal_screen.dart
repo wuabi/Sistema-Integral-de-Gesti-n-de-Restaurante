@@ -5,13 +5,15 @@ import 'platillos_screen.dart';
 import '../utils/app_colors.dart';
 import '../widgets/menu_lateral.dart';
 import 'dashboard_screen.dart';
-import 'modulo_screen.dart';
 import 'categorias_screen.dart';
 import 'mesas_screen.dart';
 import 'nuevo_pedido_screen.dart';
 import 'pedidos_screen.dart';
 import 'cocina_screen.dart';
 import 'caja_screen.dart';
+import 'reportes_screen.dart';
+import 'carrito_menu_screen.dart';
+import 'seleccionar_pedido_screen.dart';
 
 class PrincipalScreen extends StatefulWidget {
   const PrincipalScreen({super.key});
@@ -38,37 +40,17 @@ class _PrincipalScreenState extends State<PrincipalScreen> {
       case 5:
         return const NuevoPedidoScreen();
       case 6:
-        return const ModuloScreen(
-          titulo: 'Carrito',
-          descripcion: 'Revisión y confirmación de pedidos.',
-          icono: Icons.shopping_cart_outlined,
-        );
+        return const CarritoMenuScreen();
       case 7:
         return const PedidosScreen();
       case 8:
-        return const ModuloScreen(
-          titulo: 'Detalle del pedido',
-          descripcion: 'Información completa de cada pedido.',
-          icono: Icons.description_outlined,
-        );
+        return SeleccionarPedidoScreen();
       case 9:
-        return const CocinaScreen(
-          titulo: 'Panel de cocina',
-          descripcion: 'Seguimiento de pedidos en preparación.',
-          icono: Icons.soup_kitchen_outlined,
-        );
+        return const CocinaScreen();
       case 10:
-        return const CajaScreen(
-          titulo: 'Caja y cobros',
-          descripcion: 'Procesamiento de pagos e historial.',
-          icono: Icons.point_of_sale_outlined,
-        );
+        return const CajaScreen();
       case 11:
-        return const ModuloScreen(
-          titulo: 'Reportes e historial',
-          descripcion: 'Consulta de ventas y estadísticas.',
-          icono: Icons.bar_chart_outlined,
-        );
+        return const ReportesScreen();
       default:
         return const DashboardScreen();
     }

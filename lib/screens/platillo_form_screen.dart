@@ -5,6 +5,7 @@ import '../models/platillo.dart';
 import '../services/categorias_service.dart';
 import '../services/platillos_service.dart';
 import '../utils/app_colors.dart';
+import '../utils/validaciones.dart';
 
 class PlatilloFormScreen extends StatefulWidget {
   final Platillo? platillo;
@@ -480,23 +481,20 @@ class _PlatilloFormScreenState extends State<PlatilloFormScreen> {
         final texto = valor?.trim() ?? '';
 
         if (obligatorio && texto.isEmpty) {
-          return 'Este campo es obligatorio.';
+          return Validaciones.validarCampoObligatorio(valor);
         }
 
         if (texto.isEmpty) return null;
 
         if (decimal) {
-          final numero = double.tryParse(texto);
-          if (numero == null || numero <= 0) {
-            return 'Ingresa un precio válido mayor que cero.';
-          }
+          return Validaciones.validarNumeroPositivo(
+            texto,
+            nombreCampo: 'El precio',
+          );
         }
 
         if (prefijo == 'Min ') {
-          final numero = int.tryParse(texto);
-          if (numero == null || numero <= 0) {
-            return 'Ingresa minutos válidos.';
-          }
+          return Validaciones.validarCantidad(texto);
         }
 
         return null;

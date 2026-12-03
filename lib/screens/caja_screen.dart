@@ -5,6 +5,9 @@ import '../models/pedido.dart';
 import '../services/pedidos_service.dart';
 import '../services/pagos_service.dart';
 import '../utils/app_colors.dart';
+import '../utils/calculos.dart';
+import '../utils/formatos.dart';
+import '../utils/validaciones.dart';
 
 class CajaScreen extends StatefulWidget {
   const CajaScreen({super.key});
@@ -18,7 +21,7 @@ class _CajaScreenState extends State<CajaScreen> {
   final PagosService _pagosService = PagosService();
 
   String _dinero(double cantidad) {
-    return 'L ${cantidad.toStringAsFixed(2)}';
+    return Formatos.moneda(cantidad);
   }
 
   Future<void> _mostrarDialogoPago(Pedido pedido) async {
@@ -38,7 +41,10 @@ class _CajaScreenState extends State<CajaScreen> {
             final recibido = double.tryParse(controller.text) ?? 0;
 
             final cambio = metodoSeleccionado == 'efectivo'
-                ? recibido - pedido.total
+                ? Calculos.calcularCambio(
+                    montoRecibido: recibido,
+                    total: pedido.total,
+                  )
                 : 0.0;
 
             return AlertDialog(
@@ -228,7 +234,7 @@ class _CajaScreenState extends State<CajaScreen> {
                               style: TextStyle(color: AppColors.textSecondary),
                             ),
                             Text(
-                              _dinero(cambio < 0 ? 0 : cambio),
+                              _dinero(cambio),
                               style: const TextStyle(
                                 color: AppColors.success,
                                 fontSize: 17,
@@ -268,29 +274,26 @@ class _CajaScreenState extends State<CajaScreen> {
                       : () async {
                           final monto = double.tryParse(controller.text);
 
-                          if (monto == null || monto < 0) {
+                          final errorMonto = Validaciones.validarMontoRecibido(
+                            montoRecibido: monto ?? double.nan,
+                            total: metodoSeleccionado == 'efectivo'
+                                ? pedido.total
+                                : 0,
+                          );
+
+                          if (errorMonto != null) {
                             ScaffoldMessenger.of(dialogContext).showSnackBar(
-                              const SnackBar(
-                                content: Text('Ingrese un monto válido.'),
+                              SnackBar(
+                                content: Text(errorMonto),
                               ),
                             );
                             return;
                           }
 
-                          if (metodoSeleccionado == 'efectivo' &&
-                              monto < pedido.total) {
-                            ScaffoldMessenger.of(dialogContext).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'El monto recibido es insuficiente.',
-                                ),
-                              ),
-                            );
-                            return;
-                          }
+                          final montoValido = monto!;
 
                           if (metodoSeleccionado != 'efectivo' &&
-                              (monto - pedido.total).abs() > 0.01) {
+                              (montoValido - pedido.total).abs() > 0.01) {
                             ScaffoldMessenger.of(dialogContext).showSnackBar(
                               const SnackBar(
                                 content: Text(
@@ -309,7 +312,7 @@ class _CajaScreenState extends State<CajaScreen> {
                             await _pagosService.registrarPago(
                               pedidoId: pedido.id,
                               metodoPago: metodoSeleccionado,
-                              montoRecibido: monto,
+                              montoRecibido: montoValido,
                             );
 
                             if (dialogContext.mounted) {

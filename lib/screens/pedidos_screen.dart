@@ -4,6 +4,7 @@ import '../models/pedido.dart';
 import '../services/pedidos_service.dart';
 import '../utils/app_colors.dart';
 import 'pedido_detalle_screen.dart';
+import '../utils/formatos.dart';
 
 class PedidosScreen extends StatefulWidget {
   const PedidosScreen({super.key});
@@ -43,22 +44,7 @@ class _PedidosScreenState extends State<PedidosScreen> {
   }
 
   String _nombreEstado(String estado) {
-    switch (estado) {
-      case 'pendiente':
-        return 'Pendiente';
-      case 'en_preparacion':
-        return 'En preparación';
-      case 'listo':
-        return 'Listo';
-      case 'entregado':
-        return 'Entregado';
-      case 'pagado':
-        return 'Pagado';
-      case 'cancelado':
-        return 'Cancelado';
-      default:
-        return estado;
-    }
+    return Formatos.estadoPedido(estado);
   }
 
   Color _colorEstado(String estado) {
@@ -107,13 +93,7 @@ class _PedidosScreenState extends State<PedidosScreen> {
   }
 
   String _formatearFecha(DateTime fecha) {
-    final dia = fecha.day.toString().padLeft(2, '0');
-    final mes = fecha.month.toString().padLeft(2, '0');
-    final anio = fecha.year;
-    final hora = fecha.hour.toString().padLeft(2, '0');
-    final minuto = fecha.minute.toString().padLeft(2, '0');
-
-    return '$dia/$mes/$anio  $hora:$minuto';
+    return Formatos.fechaHora(fecha);
   }
 
   void _mostrarMensaje(String mensaje, {bool error = false}) {
@@ -248,27 +228,6 @@ class _PedidosScreenState extends State<PedidosScreen> {
       context,
       MaterialPageRoute(
         builder: (context) => PedidoDetalleScreen(pedido: pedido),
-      ),
-    );
-  }
-
-  Widget _datoDetalle(String etiqueta, String valor) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 105,
-            child: Text(
-              '$etiqueta:',
-              style: const TextStyle(color: AppColors.textSecondary),
-            ),
-          ),
-          Expanded(
-            child: Text(valor, style: const TextStyle(color: AppColors.white)),
-          ),
-        ],
       ),
     );
   }
@@ -588,7 +547,7 @@ class _PedidosScreenState extends State<PedidosScreen> {
               ),
               const Spacer(),
               Text(
-                'L ${pedido.total.toStringAsFixed(2)}',
+                Formatos.moneda(pedido.total),
                 style: const TextStyle(
                   color: AppColors.gold300,
                   fontWeight: FontWeight.bold,

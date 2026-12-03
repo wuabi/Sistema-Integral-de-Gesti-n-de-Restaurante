@@ -2,10 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../models/pedido.dart';
 import '../models/detalle_pedido.dart';
-import '../models/mesa.dart';
 import '../services/detalle_pedidos_service.dart';
-import '../services/mesas_service.dart';
 import '../utils/app_colors.dart';
+import '../utils/formatos.dart';
 
 class PedidoDetalleScreen extends StatelessWidget {
   final Pedido pedido;
@@ -32,32 +31,15 @@ class PedidoDetalleScreen extends StatelessWidget {
   }
 
   String _nombreEstado(String estado) {
-    switch (estado) {
-      case 'en_preparacion':
-        return 'En preparación';
-      case 'listo':
-        return 'Listo';
-      case 'pagado':
-        return 'Pagado';
-      case 'cancelado':
-        return 'Cancelado';
-      default:
-        return estado[0].toUpperCase() + estado.substring(1);
-    }
+    return Formatos.estadoPedido(estado);
   }
 
   String _formatearFecha(DateTime fecha) {
-    final dia = fecha.day.toString().padLeft(2, '0');
-    final mes = fecha.month.toString().padLeft(2, '0');
-    final anio = fecha.year;
-    final hora = fecha.hour.toString().padLeft(2, '0');
-    final minuto = fecha.minute.toString().padLeft(2, '0');
-
-    return '$dia/$mes/$anio - $hora:$minuto';
+    return Formatos.fechaHora(fecha);
   }
 
   String _formatearDinero(double cantidad) {
-    return 'L ${cantidad.toStringAsFixed(2)}';
+    return Formatos.moneda(cantidad);
   }
 
   @override

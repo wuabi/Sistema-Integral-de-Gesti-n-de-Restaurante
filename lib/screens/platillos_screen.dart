@@ -6,6 +6,7 @@ import '../models/platillo.dart';
 import '../services/categorias_service.dart';
 import '../services/platillos_service.dart';
 import '../utils/app_colors.dart';
+import '../utils/formatos.dart';
 
 class PlatillosScreen extends StatefulWidget {
   const PlatillosScreen({super.key});
@@ -876,7 +877,7 @@ class _PlatillosScreenState extends State<PlatillosScreen> {
           Row(
             children: [
               Text(
-                'L ${platillo.precio.toStringAsFixed(2)}',
+                Formatos.moneda(platillo.precio),
                 style: const TextStyle(
                   color: AppColors.gold400,
                   fontSize: 18,

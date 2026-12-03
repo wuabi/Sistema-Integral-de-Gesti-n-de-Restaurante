@@ -2,6 +2,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/pago.dart';
 import '../models/pedido.dart';
+import '../utils/calculos.dart';
+import '../utils/validaciones.dart';
 
 class PagosService {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
@@ -43,12 +45,16 @@ class PagosService {
   }) async {
     const metodosPermitidos = ['efectivo', 'tarjeta', 'transferencia'];
 
-    if (!metodosPermitidos.contains(metodoPago)) {
+    if (!Validaciones.validarEstado(metodoPago, metodosPermitidos)) {
       throw Exception('El método de pago no es válido.');
     }
 
-    if (!montoRecibido.isFinite || montoRecibido < 0) {
-      throw Exception('El monto recibido no es válido.');
+    final errorMonto = Validaciones.validarMontoRecibido(
+      montoRecibido: montoRecibido,
+      total: 0,
+    );
+    if (errorMonto != null) {
+      throw Exception(errorMonto);
     }
 
     final pedidoRef = _db.collection(_coleccionPedidos).doc(pedidoId);
@@ -82,11 +88,18 @@ class PagosService {
       double cambio = 0;
 
       if (metodoPago == 'efectivo') {
-        if (recibido < total) {
-          throw Exception('El dinero recibido no puede ser menor al total.');
+        final errorMonto = Validaciones.validarMontoRecibido(
+          montoRecibido: recibido,
+          total: total,
+        );
+        if (errorMonto != null) {
+          throw Exception(errorMonto);
         }
 
-        cambio = recibido - total;
+        cambio = Calculos.calcularCambio(
+          montoRecibido: recibido,
+          total: total,
+        );
       } else {
         // Tarjeta y transferencia deben cubrir exactamente el total.
         if ((recibido - total).abs() > 0.01) {

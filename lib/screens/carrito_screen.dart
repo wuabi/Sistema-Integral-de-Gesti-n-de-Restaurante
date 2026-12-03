@@ -4,6 +4,8 @@ import '../models/detalle_pedido.dart';
 import '../models/mesa.dart';
 import '../services/pedidos_service.dart';
 import '../utils/app_colors.dart';
+import '../utils/calculos.dart';
+import '../utils/formatos.dart';
 
 class CarritoScreen extends StatefulWidget {
   final Mesa mesa;
@@ -38,11 +40,15 @@ class _CarritoScreenState extends State<CarritoScreen> {
   }
 
   double get _subtotal {
-    return _detalles.fold(0, (total, detalle) => total + detalle.subtotal);
+    return Calculos.calcularSubtotalPedido(
+      _detalles.map((detalle) => detalle.subtotal).toList(),
+    );
   }
 
   int get _cantidadArticulos {
-    return _detalles.fold(0, (total, detalle) => total + detalle.cantidad);
+    return Calculos.calcularCantidadProductos(
+      _detalles.map((detalle) => detalle.cantidad).toList(),
+    );
   }
 
   void _actualizarCantidad(int indice, int cantidad) {
@@ -59,7 +65,10 @@ class _CarritoScreenState extends State<CarritoScreen> {
           nombrePlatillo: detalle.nombrePlatillo,
           precioUnitario: detalle.precioUnitario,
           cantidad: cantidad,
-          subtotal: detalle.precioUnitario * cantidad,
+          subtotal: Calculos.calcularSubtotalPlatillo(
+            precio: detalle.precioUnitario,
+            cantidad: cantidad,
+          ),
           observaciones: detalle.observaciones,
         );
       }
@@ -237,7 +246,7 @@ class _CarritoScreenState extends State<CarritoScreen> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              'L ${detalle.precioUnitario.toStringAsFixed(2)} c/u',
+                              '${Formatos.moneda(detalle.precioUnitario)} c/u',
                               style: TextStyle(
                                 color: AppColors.textSecondary,
                                 fontSize: 12,
@@ -245,7 +254,7 @@ class _CarritoScreenState extends State<CarritoScreen> {
                             ),
                             const SizedBox(height: 5),
                             Text(
-                              'Subtotal: L ${detalle.subtotal.toStringAsFixed(2)}',
+                              'Subtotal: ${Formatos.moneda(detalle.subtotal)}',
                               style: const TextStyle(
                                 color: AppColors.gold400,
                                 fontWeight: FontWeight.bold,
@@ -318,7 +327,7 @@ class _CarritoScreenState extends State<CarritoScreen> {
               ),
               const Spacer(),
               Text(
-                'L ${_subtotal.toStringAsFixed(2)}',
+                Formatos.moneda(_subtotal),
                 style: const TextStyle(
                   color: AppColors.gold300,
                   fontWeight: FontWeight.bold,

@@ -7,6 +7,9 @@ import '../services/mesas_service.dart';
 import '../services/platillos_service.dart';
 import '../services/pedidos_service.dart';
 import '../utils/app_colors.dart';
+import '../utils/calculos.dart';
+import '../utils/formatos.dart';
+import '../utils/validaciones.dart';
 
 class NuevoPedidoScreen extends StatefulWidget {
   const NuevoPedidoScreen({super.key});
@@ -45,20 +48,18 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
   }
 
   double _calcularSubtotal(List<Platillo> platillos) {
-    double subtotal = 0;
+    final subtotales = platillos.map((platillo) {
+      return Calculos.calcularSubtotalPlatillo(
+        precio: platillo.precio,
+        cantidad: _carrito[platillo.id] ?? 0,
+      );
+    }).toList();
 
-    for (final platillo in platillos) {
-      final cantidad = _carrito[platillo.id] ?? 0;
-      subtotal += platillo.precio * cantidad;
-    }
-
-    return subtotal;
+    return Calculos.calcularSubtotalPedido(subtotales);
   }
 
   int get _cantidadArticulos {
-    return _carrito.values.fold(0, (total, cantidad) {
-      return total + cantidad;
-    });
+    return Calculos.calcularCantidadProductos(_carrito.values.toList());
   }
 
   void _agregarPlatillo(Platillo platillo) {
@@ -121,15 +122,18 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
       return;
     }
 
-    final cantidadPersonas = int.tryParse(_personasController.text.trim()) ?? 0;
-
-    if (cantidadPersonas > mesaSeleccionada.capacidad) {
+    final errorPersonas = Validaciones.validarCantidadPersonas(
+      _personasController.text,
+      capacidadMesa: mesaSeleccionada.capacidad,
+    );
+    if (errorPersonas != null) {
       _mostrarMensaje(
-        'La mesa admite máximo ${mesaSeleccionada.capacidad} personas.',
+        errorPersonas,
         error: true,
       );
       return;
     }
+    final cantidadPersonas = int.parse(_personasController.text.trim());
 
     final detalles = <DetallePedido>[];
 
@@ -158,7 +162,10 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
           nombrePlatillo: platillo.nombre,
           precioUnitario: platillo.precio,
           cantidad: entrada.value,
-          subtotal: platillo.precio * entrada.value,
+          subtotal: Calculos.calcularSubtotalPlatillo(
+            precio: platillo.precio,
+            cantidad: entrada.value,
+          ),
         ),
       );
     }
@@ -390,13 +397,18 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
               ),
             ),
             validator: (valor) {
-              final cantidad = int.tryParse(valor ?? '');
+              final mesaSeleccionada = mesasDisponibles
+                  .where((mesa) => mesa.id == _mesaId)
+                  .firstOrNull;
 
-              if (cantidad == null || cantidad <= 0) {
-                return 'Ingresa una cantidad válida.';
+              if (mesaSeleccionada == null) {
+                return Validaciones.validarCantidad(valor);
               }
 
-              return null;
+              return Validaciones.validarCantidadPersonas(
+                valor,
+                capacidadMesa: mesaSeleccionada.capacidad,
+              );
             },
           ),
           const SizedBox(height: 16),
@@ -513,7 +525,7 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
           Row(
             children: [
               Text(
-                'L ${platillo.precio.toStringAsFixed(2)}',
+                Formatos.moneda(platillo.precio),
                 style: const TextStyle(
                   color: AppColors.gold400,
                   fontWeight: FontWeight.bold,
@@ -574,7 +586,10 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
           else
             ...seleccionados.map((platillo) {
               final cantidad = _carrito[platillo.id]!;
-              final importe = platillo.precio * cantidad;
+              final importe = Calculos.calcularSubtotalPlatillo(
+                precio: platillo.precio,
+                cantidad: cantidad,
+              );
 
               return Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
@@ -587,7 +602,7 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
                       ),
                     ),
                     Text(
-                      'L ${importe.toStringAsFixed(2)}',
+                      Formatos.moneda(importe),
                       style: const TextStyle(
                         color: AppColors.gold400,
                         fontWeight: FontWeight.bold,
@@ -623,7 +638,7 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
               ),
               const Spacer(),
               Text(
-                'L ${subtotal.toStringAsFixed(2)}',
+                Formatos.moneda(subtotal),
                 style: const TextStyle(
                   color: AppColors.gold300,
                   fontSize: 20,
