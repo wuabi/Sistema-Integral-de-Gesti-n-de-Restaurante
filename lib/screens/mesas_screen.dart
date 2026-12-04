@@ -568,14 +568,6 @@ class _MesasScreenState extends State<MesasScreen> {
                         style: const TextStyle(color: AppColors.white),
                       ),
                     ),
-                    if (mesa.pedidoActualId == null)
-                      const PopupMenuItem<String>(
-                        value: 'eliminar',
-                        child: Text(
-                          'Eliminar mesa',
-                          style: TextStyle(color: AppColors.danger),
-                        ),
-                      ),
                   ],
                 ),
             ],

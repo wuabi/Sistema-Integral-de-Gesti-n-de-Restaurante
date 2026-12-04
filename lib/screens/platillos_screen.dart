@@ -20,10 +20,20 @@ class _PlatillosScreenState extends State<PlatillosScreen> {
   final CategoriasService _categoriasServicio = CategoriasService();
 
   final TextEditingController _busquedaController = TextEditingController();
+  late final Stream<List<Platillo>> _platillosStream;
+  late final Future<List<Categoria>> _categoriasFuture;
 
   String _categoriaSeleccionada = 'todas';
   String _filtroDisponibilidad = 'todos';
   String _busqueda = '';
+
+  @override
+  void initState() {
+    super.initState();
+
+    _platillosStream = _servicio.obtenerPlatillos();
+    _categoriasFuture = _categoriasServicio.obtenerCategoriasUnaVez();
+  }
 
   @override
   void dispose() {
@@ -410,7 +420,7 @@ class _PlatillosScreenState extends State<PlatillosScreen> {
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<List<Platillo>>(
-      stream: _servicio.obtenerPlatillos(),
+      stream: _platillosStream,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return Center(
@@ -431,7 +441,7 @@ class _PlatillosScreenState extends State<PlatillosScreen> {
         final platillos = snapshot.data ?? [];
 
         return FutureBuilder<List<Categoria>>(
-          future: _categoriasServicio.obtenerCategoriasUnaVez(),
+          future: _categoriasFuture,
           builder: (context, categoriasSnapshot) {
             if (categoriasSnapshot.hasError) {
               return Center(
