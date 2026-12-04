@@ -1,1 +1,17 @@
-{"flutter":{"platforms":{"dart":{"lib/firebase_options.dart":{"projectId":"sistema-gestion-restaura-5603a","configurations":{"web":"1:611678866727:web:9c3674a61fa76399536d02"}}}}}}
+{
+  "flutter": {
+    "platforms": {
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "sistema-gestion-restaura-5603a",
+          "configurations": {
+            "web": "1:611678866727:web:9c3674a61fa76399536d02"
+          }
+        }
+      }
+    }
+  },
+  "firestore": {
+    "rules": "firestore.rules"
+  }
+}

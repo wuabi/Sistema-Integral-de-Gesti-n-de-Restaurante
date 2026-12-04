@@ -1,0 +1,36 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /categorias/{documento} {
+      allow read, write: if request.time
+        < timestamp.date(2026, 12, 15);
+    }
+
+    match /platillos/{documento} {
+      allow read, write: if request.time
+        < timestamp.date(2026, 12, 15);
+    }
+
+    match /mesas/{documento} {
+      allow read, write: if request.time
+        < timestamp.date(2026, 12, 15);
+    }
+
+    match /pedidos/{documento} {
+      allow read, write: if request.time
+        < timestamp.date(2026, 12, 15);
+    }
+
+    match /detalle_pedidos/{documento} {
+      allow read, write: if request.time
+        < timestamp.date(2026, 12, 15);
+    }
+
+    match /pagos/{documento} {
+      allow read, write: if request.time
+        < timestamp.date(2026, 12, 15);
+    }
+  }
+}
