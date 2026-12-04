@@ -73,4 +73,38 @@ class MesasService {
       'ubicacion': mesa.ubicacion,
     });
   }
+
+  Future<void> eliminarMesa(String id) async {
+    if (id.trim().isEmpty) {
+      throw ArgumentError('El ID de la mesa es obligatorio.');
+    }
+
+    final db = FirebaseFirestore.instance;
+    final mesaRef = _mesas.doc(id);
+
+    await db.runTransaction<void>((transaccion) async {
+      final documento = await transaccion.get(mesaRef);
+      final datos = documento.data();
+
+      if (datos == null) {
+        throw StateError('La mesa no existe.');
+      }
+
+      if (datos['estado'] == 'ocupada' || datos['pedidoActualId'] != null) {
+        throw StateError('La mesa está ocupada o tiene un pedido actual.');
+      }
+
+      final pedidos = await db
+          .collection('pedidos')
+          .where('mesaId', isEqualTo: id)
+          .limit(1)
+          .get(const GetOptions(source: Source.server));
+
+      if (pedidos.docs.isNotEmpty) {
+        throw StateError('La mesa tiene pedidos en el historial.');
+      }
+
+      transaccion.delete(mesaRef);
+    });
+  }
 }

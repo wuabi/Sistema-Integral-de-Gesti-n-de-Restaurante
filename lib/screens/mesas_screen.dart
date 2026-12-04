@@ -25,6 +25,43 @@ class _MesasScreenState extends State<MesasScreen> {
     );
   }
 
+  Future<void> _confirmarEliminarMesa(Mesa mesa) async {
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Eliminar mesa'),
+        content: Text('¿Deseas eliminar la mesa ${mesa.numero}?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text(
+              'Eliminar',
+              style: TextStyle(color: AppColors.danger),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmar != true || !mounted) return;
+
+    try {
+      await _servicio.eliminarMesa(mesa.id);
+      if (!mounted) return;
+      _mostrarMensaje('Mesa ${mesa.numero} eliminada.');
+    } on StateError catch (error) {
+      if (!mounted) return;
+      _mostrarMensaje(error.message, error: true);
+    } catch (_) {
+      if (!mounted) return;
+      _mostrarMensaje('No se pudo eliminar la mesa.', error: true);
+    }
+  }
+
   Future<void> _cambiarEstado(Mesa mesa) async {
     final nuevoEstado = mesa.estado == 'fuera_servicio'
         ? 'disponible'
@@ -378,6 +415,8 @@ class _MesasScreenState extends State<MesasScreen> {
                   onSelected: (valor) {
                     if (valor == 'estado') {
                       _cambiarEstado(mesa);
+                    } else if (valor == 'eliminar') {
+                      _confirmarEliminarMesa(mesa);
                     }
                   },
                   itemBuilder: (context) => [
@@ -390,6 +429,14 @@ class _MesasScreenState extends State<MesasScreen> {
                         style: const TextStyle(color: AppColors.white),
                       ),
                     ),
+                    if (mesa.pedidoActualId == null)
+                      const PopupMenuItem<String>(
+                        value: 'eliminar',
+                        child: Text(
+                          'Eliminar mesa',
+                          style: TextStyle(color: AppColors.danger),
+                        ),
+                      ),
                   ],
                 ),
             ],

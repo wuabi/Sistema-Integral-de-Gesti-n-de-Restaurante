@@ -10,6 +10,8 @@ import '../utils/app_colors.dart';
 import '../utils/calculos.dart';
 import '../utils/formatos.dart';
 import '../utils/validaciones.dart';
+import '../models/categoria.dart';
+import '../services/categorias_service.dart';
 
 class NuevoPedidoScreen extends StatefulWidget {
   const NuevoPedidoScreen({super.key});
@@ -23,6 +25,8 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
 
   final _mesasServicio = MesasService();
   final _platillosServicio = PlatillosService();
+  final _categoriasServicio = CategoriasService();
+  late final _categoriasStream = _categoriasServicio.obtenerCategorias();
   final _pedidosServicio = PedidosService();
 
   final _clienteController = TextEditingController();
@@ -127,10 +131,7 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
       capacidadMesa: mesaSeleccionada.capacidad,
     );
     if (errorPersonas != null) {
-      _mostrarMensaje(
-        errorPersonas,
-        error: true,
-      );
+      _mostrarMensaje(errorPersonas, error: true);
       return;
     }
     final cantidadPersonas = int.parse(_personasController.text.trim());
@@ -242,28 +243,56 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
             }
 
             final platillos = platillosSnapshot.data!;
-            final disponibles = platillos
-                .where((p) => p.disponible)
-                .where(
-                  (p) =>
-                      p.nombre.toLowerCase().contains(
-                        _busqueda.toLowerCase(),
-                      ) ||
-                      p.descripcion.toLowerCase().contains(
-                        _busqueda.toLowerCase(),
-                      ),
-                )
-                .toList();
 
-            final seleccionados = platillos
-                .where((p) => _carrito.containsKey(p.id))
-                .toList();
+            return StreamBuilder<List<Categoria>>(
+              stream: _categoriasStream,
+              builder: (context, categoriasSnapshot) {
+                if (categoriasSnapshot.hasError) {
+                  return _mensajeEstado(
+                    'No se pudieron cargar las categorías.',
+                    Icons.error_outline,
+                  );
+                }
 
-            return _construirContenido(
-              mesas,
-              platillos,
-              disponibles,
-              seleccionados,
+                if (!categoriasSnapshot.hasData) {
+                  return const Center(
+                    child: CircularProgressIndicator(color: AppColors.gold400),
+                  );
+                }
+
+                final categoriasActivas = categoriasSnapshot.data!
+                    .where((categoria) => categoria.activo)
+                    .map((categoria) => categoria.id)
+                    .toSet();
+
+                final platillosDisponibles = platillos
+                    .where(
+                      (p) =>
+                          p.disponible &&
+                          categoriasActivas.contains(p.categoriaId),
+                    )
+                    .toList();
+
+                final busqueda = _busqueda.toLowerCase();
+                final disponibles = platillosDisponibles
+                    .where(
+                      (p) =>
+                          p.nombre.toLowerCase().contains(busqueda) ||
+                          p.descripcion.toLowerCase().contains(busqueda),
+                    )
+                    .toList();
+
+                final seleccionados = platillos
+                    .where((p) => _carrito.containsKey(p.id))
+                    .toList();
+
+                return _construirContenido(
+                  mesas,
+                  platillosDisponibles,
+                  disponibles,
+                  seleccionados,
+                );
+              },
             );
           },
         );
