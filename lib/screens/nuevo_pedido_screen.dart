@@ -12,9 +12,13 @@ import '../utils/formatos.dart';
 import '../utils/validaciones.dart';
 import '../models/categoria.dart';
 import '../services/categorias_service.dart';
+import '../models/pedido.dart';
+import '../services/detalle_pedidos_service.dart';
 
 class NuevoPedidoScreen extends StatefulWidget {
-  const NuevoPedidoScreen({super.key});
+  final Pedido? pedidoEditar;
+
+  const NuevoPedidoScreen({super.key, this.pedidoEditar});
 
   @override
   State<NuevoPedidoScreen> createState() => _NuevoPedidoScreenState();
@@ -28,6 +32,7 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
   final _categoriasServicio = CategoriasService();
   late final _categoriasStream = _categoriasServicio.obtenerCategorias();
   final _pedidosServicio = PedidosService();
+  final _detallesServicio = DetallePedidosService();
 
   final _clienteController = TextEditingController();
   final _personasController = TextEditingController(text: '2');
@@ -41,6 +46,51 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
   final Map<String, int> _carrito = {};
 
   bool _guardando = false;
+  bool _cargandoEdicion = false;
+
+  @override
+  void initState() {
+    super.initState();
+
+    final pedido = widget.pedidoEditar;
+
+    if (pedido != null) {
+      _mesaId = pedido.mesaId;
+      _clienteController.text = pedido.cliente;
+      _personasController.text = pedido.cantidadPersonas.toString();
+      _observacionesController.text = pedido.observaciones;
+
+      _cargandoEdicion = true;
+      _cargarDetallesPedido(pedido.id);
+    }
+  }
+
+  Future<void> _cargarDetallesPedido(String pedidoId) async {
+    try {
+      final detalles = await _detallesServicio.obtenerDetallesUnaVez(pedidoId);
+
+      if (!mounted) return;
+
+      setState(() {
+        _carrito.clear();
+
+        for (final detalle in detalles) {
+          _carrito[detalle.platilloId] = detalle.cantidad;
+        }
+
+        _cargandoEdicion = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() => _cargandoEdicion = false);
+
+      _mostrarMensaje(
+        'No se pudieron cargar los detalles del pedido.',
+        error: true,
+      );
+    }
+  }
 
   @override
   void dispose() {
@@ -174,14 +224,23 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
     setState(() => _guardando = true);
 
     try {
-      await _pedidosServicio.crearPedido(
-        mesaId: _mesaId!,
-        cliente: _clienteController.text.trim(),
-        cantidadPersonas: cantidadPersonas,
-        detalles: detalles,
-        observaciones: _observacionesController.text.trim(),
-      );
-
+      if (widget.pedidoEditar == null) {
+        await _pedidosServicio.crearPedido(
+          mesaId: _mesaId!,
+          cliente: _clienteController.text.trim(),
+          cantidadPersonas: cantidadPersonas,
+          detalles: detalles,
+          observaciones: _observacionesController.text.trim(),
+        );
+      } else {
+        await _pedidosServicio.modificarPedido(
+          pedidoId: widget.pedidoEditar!.id,
+          cliente: _clienteController.text.trim(),
+          cantidadPersonas: cantidadPersonas,
+          detalles: detalles,
+          observaciones: _observacionesController.text.trim(),
+        );
+      }
       if (!mounted) return;
 
       setState(() {
@@ -306,17 +365,21 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
     List<Platillo> disponibles,
     List<Platillo> seleccionados,
   ) {
-    final mesasDisponibles = mesas
-        .where((mesa) => mesa.estaDisponible && mesa.pedidoActualId == null)
-        .toList();
+    final mesasDisponibles = mesas.where((mesa) {
+      final disponible = mesa.estaDisponible && mesa.pedidoActualId == null;
 
-    if (_mesaId != null &&
-        !mesasDisponibles.any((mesa) => mesa.id == _mesaId)) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          setState(() => _mesaId = null);
-        }
-      });
+      final mesaDelPedido =
+          widget.pedidoEditar != null &&
+          mesa.id == widget.pedidoEditar!.mesaId &&
+          mesa.pedidoActualId == widget.pedidoEditar!.id;
+
+      return disponible || mesaDelPedido;
+    }).toList();
+
+    if (_cargandoEdicion) {
+      return const Center(
+        child: CircularProgressIndicator(color: AppColors.gold400),
+      );
     }
 
     return SingleChildScrollView(
@@ -343,9 +406,9 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Nuevo pedido',
-          style: TextStyle(
+        Text(
+          widget.pedidoEditar == null ? 'Nuevo pedido' : 'Modificar pedido',
+          style: const TextStyle(
             color: AppColors.gold300,
             fontSize: 28,
             fontWeight: FontWeight.bold,
@@ -353,7 +416,9 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
         ),
         const SizedBox(height: 6),
         Text(
-          'Registra un pedido y selecciona los platillos del cliente.',
+          widget.pedidoEditar == null
+              ? 'Registra un pedido y selecciona los platillos del cliente.'
+              : 'Modifica los datos y platillos del pedido seleccionado.',
           style: TextStyle(color: AppColors.textSecondary, fontSize: 14),
         ),
       ],

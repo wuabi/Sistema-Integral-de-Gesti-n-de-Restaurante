@@ -16,6 +16,117 @@ class _MesasScreenState extends State<MesasScreen> {
 
   String _filtro = 'todas';
 
+  Future<void> _formularioMesa({Mesa? mesa}) async {
+    String numero = mesa?.numero.toString() ?? '';
+    String capacidad = mesa?.capacidad.toString() ?? '';
+    String ubicacion = mesa?.ubicacion ?? '';
+
+    final formulario = GlobalKey<FormState>();
+
+    final resultado = await showDialog<Mesa>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          backgroundColor: AppColors.charcoal800,
+          title: Text(
+            mesa == null ? 'Registrar mesa' : 'Editar mesa',
+            style: const TextStyle(color: AppColors.gold400),
+          ),
+          content: Form(
+            key: formulario,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextFormField(
+                    initialValue: numero,
+                    decoration: const InputDecoration(
+                      labelText: 'Número de mesa',
+                    ),
+                    keyboardType: TextInputType.number,
+                    onChanged: (valor) => numero = valor,
+                    validator: (valor) {
+                      if ((int.tryParse(valor ?? '') ?? 0) <= 0) {
+                        return 'Ingrese un número válido';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 15),
+                  TextFormField(
+                    initialValue: capacidad,
+                    decoration: const InputDecoration(labelText: 'Capacidad'),
+                    keyboardType: TextInputType.number,
+                    onChanged: (valor) => capacidad = valor,
+                    validator: (valor) {
+                      if ((int.tryParse(valor ?? '') ?? 0) <= 0) {
+                        return 'Ingrese una capacidad válida';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 15),
+                  TextFormField(
+                    initialValue: ubicacion,
+                    decoration: const InputDecoration(labelText: 'Ubicación'),
+                    onChanged: (valor) => ubicacion = valor,
+                    validator: (valor) {
+                      if (valor == null || valor.trim().isEmpty) {
+                        return 'Ingrese la ubicación';
+                      }
+                      return null;
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancelar'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                if (!formulario.currentState!.validate()) return;
+
+                Navigator.pop(
+                  context,
+                  Mesa(
+                    id: mesa?.id ?? '',
+                    numero: int.parse(numero),
+                    capacidad: int.parse(capacidad),
+                    ubicacion: ubicacion.trim(),
+                    estado: mesa?.estado ?? 'disponible',
+                    pedidoActualId: mesa?.pedidoActualId,
+                  ),
+                );
+              },
+              child: const Text('Guardar'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (resultado == null) return;
+
+    try {
+      if (mesa == null) {
+        await _servicio.agregarMesa(resultado);
+      } else {
+        await _servicio.actualizarMesa(resultado);
+      }
+
+      if (!mounted) return;
+
+      _mostrarMensaje('Mesa guardada correctamente.');
+    } catch (e) {
+      if (!mounted) return;
+      _mostrarMensaje(e.toString(), error: true);
+    }
+  }
+
   void _mostrarMensaje(String mensaje, {bool error = false}) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -195,6 +306,18 @@ class _MesasScreenState extends State<MesasScreen> {
               ),
 
               const SizedBox(height: 25),
+
+              ElevatedButton.icon(
+                onPressed: () => _formularioMesa(),
+                icon: const Icon(Icons.add),
+                label: const Text('Registrar mesa'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.gold500,
+                  foregroundColor: AppColors.charcoal950,
+                ),
+              ),
+
+              const SizedBox(height: 20),
 
               // Indicadores.
               Wrap(
@@ -415,11 +538,27 @@ class _MesasScreenState extends State<MesasScreen> {
                   onSelected: (valor) {
                     if (valor == 'estado') {
                       _cambiarEstado(mesa);
+                    } else if (valor == 'editar') {
+                      _formularioMesa(mesa: mesa);
                     } else if (valor == 'eliminar') {
                       _confirmarEliminarMesa(mesa);
                     }
                   },
                   itemBuilder: (context) => [
+                    const PopupMenuItem(
+                      value: 'editar',
+                      child: Text(
+                        'Editar mesa',
+                        style: TextStyle(color: AppColors.white),
+                      ),
+                    ),
+                    const PopupMenuItem(
+                      value: 'eliminar',
+                      child: Text(
+                        'Eliminar mesa',
+                        style: TextStyle(color: AppColors.danger),
+                      ),
+                    ),
                     PopupMenuItem(
                       value: 'estado',
                       child: Text(

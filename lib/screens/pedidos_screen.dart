@@ -5,6 +5,7 @@ import '../services/pedidos_service.dart';
 import '../utils/app_colors.dart';
 import 'pedido_detalle_screen.dart';
 import '../utils/formatos.dart';
+import 'nuevo_pedido_screen.dart';
 
 class PedidosScreen extends StatefulWidget {
   const PedidosScreen({super.key});
@@ -228,6 +229,15 @@ class _PedidosScreenState extends State<PedidosScreen> {
       context,
       MaterialPageRoute(
         builder: (context) => PedidoDetalleScreen(pedido: pedido),
+      ),
+    );
+  }
+
+  Future<void> _editarPedido(Pedido pedido) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => NuevoPedidoScreen(pedidoEditar: pedido),
       ),
     );
   }
@@ -570,6 +580,16 @@ class _PedidosScreenState extends State<PedidosScreen> {
                   side: const BorderSide(color: AppColors.gold600),
                 ),
               ),
+              if (pedido.estado == 'pendiente')
+                OutlinedButton.icon(
+                  onPressed: procesando ? null : () => _editarPedido(pedido),
+                  icon: const Icon(Icons.edit_outlined, size: 17),
+                  label: const Text('Editar'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.gold300,
+                    side: const BorderSide(color: AppColors.gold500),
+                  ),
+                ),
               if (siguiente != null)
                 ElevatedButton.icon(
                   onPressed: procesando ? null : () => _cambiarEstado(pedido),

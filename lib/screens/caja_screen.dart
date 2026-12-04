@@ -32,6 +32,7 @@ class _CajaScreenState extends State<CajaScreen> {
 
     String metodoSeleccionado = 'efectivo';
     bool guardando = false;
+    final referenciaController = TextEditingController();
 
     final resultado = await showDialog<bool>(
       context: context,
@@ -220,6 +221,28 @@ class _CajaScreenState extends State<CajaScreen> {
                           actualizarDialogo(() {});
                         },
                       ),
+
+                      if (metodoSeleccionado == 'transferencia') ...[
+                        const SizedBox(height: 16),
+                        const Text(
+                          'Referencia de transferencia',
+                          style: TextStyle(
+                            color: AppColors.white,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        TextField(
+                          controller: referenciaController,
+                          enabled: !guardando,
+                          style: const TextStyle(color: AppColors.white),
+                          decoration: const InputDecoration(
+                            hintText: 'Ingrese el número de referencia',
+                            prefixIcon: Icon(Icons.receipt_long),
+                          ),
+                        ),
+                      ],
+
                       const SizedBox(height: 16),
                       Container(
                         padding: const EdgeInsets.all(14),
@@ -312,6 +335,9 @@ class _CajaScreenState extends State<CajaScreen> {
                               pedidoId: pedido.id,
                               metodoPago: metodoSeleccionado,
                               montoRecibido: montoValido,
+                              referencia: metodoSeleccionado == 'transferencia'
+                                  ? referenciaController.text.trim()
+                                  : null,
                             );
 
                             if (dialogContext.mounted) {

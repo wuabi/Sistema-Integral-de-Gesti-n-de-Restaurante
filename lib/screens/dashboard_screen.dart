@@ -1,9 +1,107 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../utils/app_colors.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
+
+  Widget _indicadorDinamico({
+    required String coleccion,
+    required String titulo,
+    required String descripcion,
+    required IconData icono,
+    required String Function(
+      List<QueryDocumentSnapshot<Map<String, dynamic>>> documentos,
+    )
+    calcular,
+  }) {
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance.collection(coleccion).snapshots(),
+      builder: (context, snapshot) {
+        String valor = '...';
+
+        if (snapshot.hasData) {
+          valor = calcular(snapshot.data!.docs);
+        } else if (snapshot.hasError) {
+          valor = 'Error';
+        }
+
+        return IndicadorCard(
+          titulo: titulo,
+          valor: valor,
+          descripcion: descripcion,
+          icono: icono,
+        );
+      },
+    );
+  }
+
+  List<Widget> _indicadores() {
+    return [
+      _indicadorDinamico(
+        coleccion: 'mesas',
+        titulo: 'Mesas registradas',
+        descripcion: 'Total de mesas',
+        icono: Icons.table_restaurant,
+        calcular: (docs) => '${docs.length}',
+      ),
+
+      _indicadorDinamico(
+        coleccion: 'pedidos',
+        titulo: 'Pedidos activos',
+        descripcion: 'Pedidos pendientes y en proceso',
+        icono: Icons.receipt_long,
+        calcular: (docs) {
+          final activos = docs.where((doc) {
+            final estado = doc.data()['estado'];
+            return ['pendiente', 'en_preparacion', 'listo'].contains(estado);
+          }).length;
+
+          return '$activos';
+        },
+      ),
+
+      _indicadorDinamico(
+        coleccion: 'platillos',
+        titulo: 'Platillos',
+        descripcion: 'En el menú',
+        icono: Icons.restaurant_menu,
+        calcular: (docs) {
+          return '${docs.where((doc) => doc.data()['disponible'] == true).length}';
+        },
+      ),
+
+      _indicadorDinamico(
+        coleccion: 'pagos',
+        titulo: 'Ventas del día',
+        descripcion: 'Pagos registrados hoy',
+        icono: Icons.payments_outlined,
+        calcular: (docs) {
+          final ahora = DateTime.now();
+          final inicio = DateTime(ahora.year, ahora.month, ahora.day);
+          final fin = inicio.add(const Duration(days: 1));
+
+          double total = 0;
+
+          for (final doc in docs) {
+            final datos = doc.data();
+            final fecha = datos['fechaPago'];
+
+            if (fecha is! Timestamp) continue;
+
+            final fechaPago = fecha.toDate();
+
+            if (!fechaPago.isBefore(inicio) && fechaPago.isBefore(fin)) {
+              total += (datos['montoTotal'] as num?)?.toDouble() ?? 0;
+            }
+          }
+
+          return 'L ${total.toStringAsFixed(2)}';
+        },
+      ),
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -128,32 +226,7 @@ class DashboardScreen extends StatelessWidget {
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 childAspectRatio: columnas == 1 ? 3.5 : 1.7,
-                children: const [
-                  IndicadorCard(
-                    titulo: 'Mesas registradas',
-                    valor: '10',
-                    descripcion: 'Total de mesas',
-                    icono: Icons.table_restaurant,
-                  ),
-                  IndicadorCard(
-                    titulo: 'Pedidos activos',
-                    valor: '02',
-                    descripcion: 'Pedidos en preparación',
-                    icono: Icons.receipt_long,
-                  ),
-                  IndicadorCard(
-                    titulo: 'Platillos',
-                    valor: '20',
-                    descripcion: 'En el menú',
-                    icono: Icons.restaurant_menu,
-                  ),
-                  IndicadorCard(
-                    titulo: 'Ventas del día',
-                    valor: 'L 0.00',
-                    descripcion: 'Pagos registrados',
-                    icono: Icons.payments_outlined,
-                  ),
-                ],
+                children: _indicadores(),
               );
             },
           ),

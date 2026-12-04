@@ -33,6 +33,16 @@ class _CarritoScreenState extends State<CarritoScreen> {
   late List<DetallePedido> _detalles;
   bool _confirmando = false;
 
+  final TextEditingController _descuentoController = TextEditingController(
+    text: '0',
+  );
+
+  @override
+  void dispose() {
+    _descuentoController.dispose();
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -43,6 +53,14 @@ class _CarritoScreenState extends State<CarritoScreen> {
     return Calculos.calcularSubtotalPedido(
       _detalles.map((detalle) => detalle.subtotal).toList(),
     );
+  }
+
+  double get _descuento {
+    return double.tryParse(_descuentoController.text.replaceAll(',', '.')) ?? 0;
+  }
+
+  double get _total {
+    return _subtotal - _descuento;
   }
 
   int get _cantidadArticulos {
@@ -88,6 +106,13 @@ class _CarritoScreenState extends State<CarritoScreen> {
   }
 
   Future<void> _confirmarPedido() async {
+    if (!_descuento.isFinite || _descuento < 0 || _descuento > _subtotal) {
+      _mensaje(
+        'El descuento debe ser mayor o igual a cero y no superar el subtotal.',
+        error: true,
+      );
+      return;
+    }
     if (_detalles.isEmpty) {
       _mensaje('Agrega al menos un platillo para continuar.', error: true);
       return;
@@ -101,6 +126,7 @@ class _CarritoScreenState extends State<CarritoScreen> {
         cliente: widget.cliente,
         cantidadPersonas: widget.cantidadPersonas,
         detalles: _detalles,
+        descuento: _descuento,
         observaciones: widget.observaciones,
       );
 
@@ -314,32 +340,60 @@ class _CarritoScreenState extends State<CarritoScreen> {
         children: [
           _dato('Cantidad de artículos', '$_cantidadArticulos'),
           _dato('Platillos diferentes', '${_detalles.length}'),
+
+          const SizedBox(height: 15),
+
+          TextField(
+            controller: _descuentoController,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            onChanged: (_) => setState(() {}),
+            style: const TextStyle(color: AppColors.white),
+            decoration: InputDecoration(
+              labelText: 'Descuento en lempiras (L)',
+              labelStyle: TextStyle(color: AppColors.textSecondary),
+              prefixIcon: const Icon(
+                Icons.discount_outlined,
+                color: AppColors.gold400,
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderSide: BorderSide(color: AppColors.border),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderSide: const BorderSide(color: AppColors.gold400),
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 18),
+          const Divider(color: AppColors.border),
+
+          _dato('Subtotal', Formatos.moneda(_subtotal)),
+          _dato('Descuento', Formatos.moneda(_descuento)),
+
           const Divider(color: AppColors.border, height: 25),
+
           Row(
             children: [
               const Text(
-                'Subtotal',
+                'TOTAL',
                 style: TextStyle(
                   color: AppColors.white,
                   fontWeight: FontWeight.bold,
-                  fontSize: 16,
+                  fontSize: 17,
                 ),
               ),
               const Spacer(),
               Text(
-                Formatos.moneda(_subtotal),
+                Formatos.moneda(_total),
                 style: const TextStyle(
                   color: AppColors.gold300,
                   fontWeight: FontWeight.bold,
-                  fontSize: 22,
+                  fontSize: 24,
                 ),
               ),
             ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'El descuento y el pago se gestionarán posteriormente.',
-            style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
           ),
         ],
       ),

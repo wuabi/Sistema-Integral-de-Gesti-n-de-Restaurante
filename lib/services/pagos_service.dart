@@ -10,6 +10,7 @@ class PagosService {
 
   final String _coleccionPagos = 'pagos';
   final String _coleccionPedidos = 'pedidos';
+  final String _coleccionMesas = 'mesas';
 
   // Obtener todos los pagos en tiempo real.
   Stream<List<Pago>> obtenerPagos() {
@@ -37,7 +38,7 @@ class PagosService {
         });
   }
 
-  // Registrar un pago y actualizar el estado del pedido.
+  // Registrar un pago, actualizar el pedido y liberar la mesa.
   Future<String> registrarPago({
     required String pedidoId,
     required String metodoPago,
@@ -46,24 +47,30 @@ class PagosService {
   }) async {
     const metodosPermitidos = ['efectivo', 'tarjeta', 'transferencia'];
 
+    if (pedidoId.isEmpty) {
+      throw Exception('El pedido no es válido.');
+    }
+
     if (!Validaciones.validarEstado(metodoPago, metodosPermitidos)) {
       throw Exception('El método de pago no es válido.');
     }
 
-    final errorMonto = Validaciones.validarMontoRecibido(
-      montoRecibido: montoRecibido,
-      total: 0,
-    );
-    if (errorMonto != null) {
-      throw Exception(errorMonto);
+    if (!montoRecibido.isFinite || montoRecibido <= 0) {
+      throw Exception('El monto recibido no es válido.');
+    }
+
+    if (metodoPago == 'transferencia' &&
+        (referencia == null || referencia.trim().isEmpty)) {
+      throw Exception('Debes ingresar la referencia de la transferencia.');
     }
 
     final pedidoRef = _db.collection(_coleccionPedidos).doc(pedidoId);
 
-    final pagoRef = _db.collection(_coleccionPagos).doc();
+    // Un documento por pedido evita registrar dos cobros nuevos.
+    final pagoRef = _db.collection(_coleccionPagos).doc(pedidoId);
 
     return await _db.runTransaction((transaccion) async {
-      // Primero se consulta el pedido.
+      // 1. Consultar el pedido.
       final pedidoSnapshot = await transaccion.get(pedidoRef);
 
       if (!pedidoSnapshot.exists) {
@@ -72,19 +79,41 @@ class PagosService {
 
       final pedido = Pedido.fromMap(pedidoSnapshot.id, pedidoSnapshot.data()!);
 
-      // Solo se pueden cobrar pedidos entregados.
       if (pedido.estado != 'entregado') {
         throw Exception(
           'Solo se pueden cobrar pedidos que ya fueron entregados.',
         );
       }
 
-      if (pedido.total <= 0) {
-        throw Exception('El total del pedido no es válido.');
+      // 2. Comprobar si ya existe un pago.
+      final pagoSnapshot = await transaccion.get(pagoRef);
+
+      if (pagoSnapshot.exists) {
+        throw Exception('Este pedido ya tiene un pago registrado.');
       }
 
+      // 3. Consultar la mesa.
+      final mesaRef = _db.collection(_coleccionMesas).doc(pedido.mesaId);
+
+      final mesaSnapshot = await transaccion.get(mesaRef);
+
+      if (!mesaSnapshot.exists) {
+        throw Exception('La mesa del pedido no existe.');
+      }
+
+      final datosMesa = mesaSnapshot.data()!;
+
+      if (datosMesa['pedidoActualId'] != pedidoId) {
+        throw Exception('La mesa ya no está asociada a este pedido.');
+      }
+
+      // 4. Validar los montos.
       final double total = pedido.total;
       final double recibido = montoRecibido;
+
+      if (!total.isFinite || total <= 0) {
+        throw Exception('El total del pedido no es válido.');
+      }
 
       double cambio = 0;
 
@@ -93,13 +122,13 @@ class PagosService {
           montoRecibido: recibido,
           total: total,
         );
+
         if (errorMonto != null) {
           throw Exception(errorMonto);
         }
 
         cambio = Calculos.calcularCambio(montoRecibido: recibido, total: total);
       } else {
-        // Tarjeta y transferencia deben cubrir exactamente el total.
         if ((recibido - total).abs() > 0.01) {
           throw Exception(
             'El monto recibido debe ser igual al total del pedido.',
@@ -107,21 +136,27 @@ class PagosService {
         }
       }
 
-      // Crear el documento del pago.
+      // 5. Registrar el pago.
       transaccion.set(pagoRef, {
         'pedidoId': pedidoId,
         'metodoPago': metodoPago,
         'montoTotal': total,
-        'referencia': referencia,
+        'referencia': referencia?.trim(),
         'montoRecibido': recibido,
         'cambio': cambio,
         'fechaPago': FieldValue.serverTimestamp(),
       });
 
-      // Marcar el pedido como pagado.
+      // 6. Marcar el pedido como pagado.
       transaccion.update(pedidoRef, {
         'estado': 'pagado',
         'fechaCierre': FieldValue.serverTimestamp(),
+      });
+
+      // 7. Liberar la mesa.
+      transaccion.update(mesaRef, {
+        'estado': 'disponible',
+        'pedidoActualId': null,
       });
 
       return pagoRef.id;
