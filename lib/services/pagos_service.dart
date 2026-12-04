@@ -42,6 +42,7 @@ class PagosService {
     required String pedidoId,
     required String metodoPago,
     required double montoRecibido,
+    String? referencia,
   }) async {
     const metodosPermitidos = ['efectivo', 'tarjeta', 'transferencia'];
 
@@ -96,10 +97,7 @@ class PagosService {
           throw Exception(errorMonto);
         }
 
-        cambio = Calculos.calcularCambio(
-          montoRecibido: recibido,
-          total: total,
-        );
+        cambio = Calculos.calcularCambio(montoRecibido: recibido, total: total);
       } else {
         // Tarjeta y transferencia deben cubrir exactamente el total.
         if ((recibido - total).abs() > 0.01) {
@@ -113,7 +111,8 @@ class PagosService {
       transaccion.set(pagoRef, {
         'pedidoId': pedidoId,
         'metodoPago': metodoPago,
-        'monto': total,
+        'montoTotal': total,
+        'referencia': referencia,
         'montoRecibido': recibido,
         'cambio': cambio,
         'fechaPago': FieldValue.serverTimestamp(),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../models/pedido.dart';
+import '../models/pago.dart';
 import '../services/pedidos_service.dart';
 import '../services/pagos_service.dart';
 import '../utils/app_colors.dart';
@@ -282,11 +283,9 @@ class _CajaScreenState extends State<CajaScreen> {
                           );
 
                           if (errorMonto != null) {
-                            ScaffoldMessenger.of(dialogContext).showSnackBar(
-                              SnackBar(
-                                content: Text(errorMonto),
-                              ),
-                            );
+                            ScaffoldMessenger.of(
+                              dialogContext,
+                            ).showSnackBar(SnackBar(content: Text(errorMonto)));
                             return;
                           }
 
@@ -371,6 +370,105 @@ class _CajaScreenState extends State<CajaScreen> {
         ),
       );
     }
+  }
+
+  Future<void> _mostrarHistorialPagos() async {
+    final pagos = _pagosService.obtenerPagos();
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Historial de pagos'),
+        content: SizedBox(
+          width: 480,
+          height: 360,
+          child: StreamBuilder<List<Pago>>(
+            stream: pagos,
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return const Center(
+                  child: Text('No se pudo cargar el historial de pagos.'),
+                );
+              }
+
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Center(child: CircularProgressIndicator());
+              }
+
+              final historial = snapshot.data ?? <Pago>[];
+              if (historial.isEmpty) {
+                return const Center(
+                  child: Text('Todavía no hay pagos registrados.'),
+                );
+              }
+
+              return ListView.builder(
+                itemCount: historial.length,
+                itemBuilder: (context, index) {
+                  final pago = historial[index];
+
+                  return ListTile(
+                    title: Text(
+                      '${_dinero(pago.montoTotal)} · '
+                      '${Formatos.metodoPago(pago.metodoPago)}',
+                    ),
+                    subtitle: Text(
+                      '${Formatos.fechaHora(pago.fechaPago)}\n'
+                      'Pedido ${pago.pedidoId}',
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => _mostrarComprobante(pago),
+                  );
+                },
+              );
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cerrar'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _mostrarComprobante(Pago pago) async {
+    final referencia = pago.referencia?.trim();
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Comprobante de pago'),
+        content: SingleChildScrollView(
+          child: SelectionArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Pago: ${pago.id}'),
+                Text('Pedido: ${pago.pedidoId}'),
+                Text('Fecha: ${Formatos.fechaHora(pago.fechaPago)}'),
+                Text('Método: ${Formatos.metodoPago(pago.metodoPago)}'),
+                const SizedBox(height: 12),
+                Text('Total: ${_dinero(pago.montoTotal)}'),
+                Text('Recibido: ${_dinero(pago.montoRecibido)}'),
+                Text('Cambio: ${_dinero(pago.cambio)}'),
+                if (referencia != null && referencia.isNotEmpty)
+                  Text('Referencia: $referencia'),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cerrar'),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _tarjetaPedido(Pedido pedido) {
@@ -572,7 +670,12 @@ class _CajaScreenState extends State<CajaScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _encabezado(),
-                  const SizedBox(height: 22),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: _mostrarHistorialPagos,
+                    icon: const Icon(Icons.receipt_long),
+                    label: const Text('Historial de pagos'),
+                  ),
                   _resumen(pedidosPorCobrar.length, totalPorCobrar),
                   const SizedBox(height: 28),
                   const Text(
