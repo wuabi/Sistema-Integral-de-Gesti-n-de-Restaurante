@@ -4,10 +4,11 @@ import '../models/pedido.dart';
 import '../services/pedidos_service.dart';
 import '../utils/app_colors.dart';
 import '../utils/formatos.dart';
-import 'pedido_detalle_screen.dart';
 
 class SeleccionarPedidoScreen extends StatelessWidget {
-  SeleccionarPedidoScreen({super.key});
+  final ValueChanged<Pedido> onVerDetalle;
+
+  SeleccionarPedidoScreen({super.key, required this.onVerDetalle});
 
   final PedidosService _pedidosService = PedidosService();
 
@@ -35,12 +36,7 @@ class SeleccionarPedidoScreen extends StatelessWidget {
   }
 
   void _abrirDetalle(BuildContext context, Pedido pedido) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => PedidoDetalleScreen(pedido: pedido),
-      ),
-    );
+    onVerDetalle(pedido);
   }
 
   @override

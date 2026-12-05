@@ -27,6 +27,7 @@ class PlatillosService {
 
   // Registrar un nuevo platillo.
   Future<String> agregarPlatillo(Platillo platillo) async {
+    await _validarPlatillo(platillo);
     final documento = _platillos.doc();
 
     await documento.set(platillo.toMap());
@@ -40,7 +41,28 @@ class PlatillosService {
       throw ArgumentError('El ID del platillo es obligatorio.');
     }
 
+    await _validarPlatillo(platillo);
     await _platillos.doc(platillo.id).update(platillo.toMap());
+  }
+
+  Future<void> _validarPlatillo(Platillo platillo) async {
+    if (platillo.nombre.trim().isEmpty ||
+        platillo.descripcion.trim().isEmpty ||
+        !platillo.precio.isFinite ||
+        platillo.precio <= 0 ||
+        platillo.tiempoPreparacion <= 0 ||
+        platillo.categoriaId.isEmpty) {
+      throw Exception('Completa correctamente los datos del platillo.');
+    }
+
+    final categoria = await FirebaseFirestore.instance
+        .collection('categorias')
+        .doc(platillo.categoriaId)
+        .get();
+
+    if (!categoria.exists) {
+      throw Exception('La categoría seleccionada no existe.');
+    }
   }
 
   // Cambiar la disponibilidad de un platillo.

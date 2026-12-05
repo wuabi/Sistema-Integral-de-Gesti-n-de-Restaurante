@@ -1,15 +1,25 @@
 class Calculos {
+  static double redondearDosDecimales(double valor) {
+    if (!valor.isFinite) return 0.0;
+    return (valor * 100).roundToDouble() / 100;
+  }
+
   /// Calcula el subtotal de un platillo.
   static double calcularSubtotalPlatillo({
     required double precio,
     required int cantidad,
   }) {
-    return precio * cantidad;
+    if (!precio.isFinite || cantidad <= 0) return 0.0;
+    return redondearDosDecimales(precio * cantidad);
   }
 
   /// Suma los subtotales de los detalles de un pedido.
   static double calcularSubtotalPedido(List<double> subtotales) {
-    return subtotales.fold(0.0, (total, subtotal) => total + subtotal);
+    var subtotalCentavos = 0;
+    for (final subtotal in subtotales) {
+      subtotalCentavos += ((subtotal.isFinite ? subtotal : 0) * 100).round();
+    }
+    return subtotalCentavos / 100;
   }
 
   /// Calcula el descuento aplicado sobre el subtotal.
@@ -20,7 +30,7 @@ class Calculos {
     if (subtotal <= 0 || porcentaje <= 0) return 0.0;
 
     final porcentajeValido = porcentaje.clamp(0.0, 100.0);
-    return subtotal * porcentajeValido / 100;
+    return redondearDosDecimales(subtotal * porcentajeValido / 100);
   }
 
   /// Calcula el total después de aplicar el descuento.
@@ -29,7 +39,7 @@ class Calculos {
     required double descuento,
   }) {
     final total = subtotal - descuento;
-    return total < 0 ? 0.0 : total;
+    return redondearDosDecimales(total < 0 ? 0.0 : total);
   }
 
   /// Calcula el cambio que se debe entregar al cliente.
@@ -38,7 +48,7 @@ class Calculos {
     required double total,
   }) {
     final cambio = montoRecibido - total;
-    return cambio < 0 ? 0.0 : cambio;
+    return redondearDosDecimales(cambio < 0 ? 0.0 : cambio);
   }
 
   /// Calcula el total de unidades de un carrito.
@@ -52,6 +62,6 @@ class Calculos {
     required int cantidadPedidos,
   }) {
     if (cantidadPedidos <= 0) return 0.0;
-    return ventasTotales / cantidadPedidos;
+    return redondearDosDecimales(ventasTotales / cantidadPedidos);
   }
 }

@@ -1,22 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../utils/app_colors.dart';
-import 'nuevo_pedido_screen.dart';
 
 class CarritoMenuScreen extends StatelessWidget {
-  const CarritoMenuScreen({super.key});
+  final VoidCallback onNuevoPedido;
 
-  void _iniciarPedido(BuildContext context) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => const Material(
-          color: AppColors.charcoal950,
-          child: NuevoPedidoScreen(),
-        ),
-      ),
-    );
-  }
+  const CarritoMenuScreen({super.key, required this.onNuevoPedido});
 
   @override
   Widget build(BuildContext context) {
@@ -76,7 +65,7 @@ class CarritoMenuScreen extends StatelessWidget {
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton.icon(
-                    onPressed: () => _iniciarPedido(context),
+                    onPressed: onNuevoPedido,
                     icon: const Icon(Icons.add_shopping_cart),
                     label: const Text('Comenzar nuevo pedido'),
                     style: ElevatedButton.styleFrom(

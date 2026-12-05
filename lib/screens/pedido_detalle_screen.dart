@@ -3,13 +3,69 @@ import 'package:flutter/material.dart';
 import '../models/pedido.dart';
 import '../models/detalle_pedido.dart';
 import '../services/detalle_pedidos_service.dart';
+import '../services/pedidos_service.dart';
 import '../utils/app_colors.dart';
 import '../utils/formatos.dart';
 
 class PedidoDetalleScreen extends StatelessWidget {
   final Pedido pedido;
+  final VoidCallback? onVolver;
 
-  const PedidoDetalleScreen({super.key, required this.pedido});
+  PedidoDetalleScreen({super.key, required this.pedido, this.onVolver});
+
+  late final Stream<Pedido?> _pedidoStream = PedidosService()
+      .observarPedidoPorId(pedido.id);
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<Pedido?>(
+      stream: _pedidoStream,
+      initialData: pedido,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return _estadoDetalle('No se pudo actualizar el estado del pedido.');
+        }
+
+        final pedidoActual = snapshot.data;
+        if (pedidoActual == null) {
+          return _estadoDetalle('El pedido ya no está disponible.');
+        }
+
+        return _PedidoDetalleContenido(
+          pedido: pedidoActual,
+          onVolver: onVolver,
+        );
+      },
+    );
+  }
+
+  Widget _estadoDetalle(String mensaje) {
+    return Scaffold(
+      backgroundColor: AppColors.charcoal950,
+      appBar: AppBar(
+        backgroundColor: AppColors.charcoal900,
+        foregroundColor: AppColors.gold300,
+        title: const Text('Detalle del pedido'),
+      ),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            mensaje,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: AppColors.danger),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PedidoDetalleContenido extends StatelessWidget {
+  final Pedido pedido;
+  final VoidCallback? onVolver;
+
+  const _PedidoDetalleContenido({required this.pedido, this.onVolver});
 
   Color _colorEstado(String estado) {
     switch (estado) {
@@ -52,6 +108,14 @@ class PedidoDetalleScreen extends StatelessWidget {
         backgroundColor: AppColors.charcoal900,
         foregroundColor: AppColors.gold300,
         elevation: 0,
+        automaticallyImplyLeading: onVolver == null,
+        leading: onVolver == null
+            ? null
+            : IconButton(
+                tooltip: 'Volver',
+                onPressed: onVolver,
+                icon: const Icon(Icons.arrow_back),
+              ),
         title: const Text(
           'Detalle del pedido',
           style: TextStyle(

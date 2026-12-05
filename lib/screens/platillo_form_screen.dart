@@ -9,8 +9,15 @@ import '../utils/validaciones.dart';
 
 class PlatilloFormScreen extends StatefulWidget {
   final Platillo? platillo;
+  final VoidCallback? onGuardado;
+  final VoidCallback? onCancelar;
 
-  const PlatilloFormScreen({super.key, this.platillo});
+  const PlatilloFormScreen({
+    super.key,
+    this.platillo,
+    this.onGuardado,
+    this.onCancelar,
+  });
 
   @override
   State<PlatilloFormScreen> createState() => _PlatilloFormScreenState();
@@ -122,7 +129,13 @@ class _PlatilloFormScreenState extends State<PlatilloFormScreen> {
 
     final tiempo = int.tryParse(_tiempoController.text.trim());
 
-    if (precio == null || tiempo == null) return;
+    if (precio == null ||
+        !precio.isFinite ||
+        precio <= 0 ||
+        tiempo == null ||
+        tiempo <= 0) {
+      return;
+    }
 
     setState(() {
       _guardando = true;
@@ -154,7 +167,11 @@ class _PlatilloFormScreenState extends State<PlatilloFormScreen> {
             : 'Platillo registrado correctamente.',
       );
 
-      Navigator.pop(context, true);
+      if (widget.onGuardado != null) {
+        widget.onGuardado!();
+      } else {
+        Navigator.pop(context, true);
+      }
     } catch (e) {
       if (!mounted) return;
 
@@ -399,7 +416,13 @@ class _PlatilloFormScreenState extends State<PlatilloFormScreen> {
                           OutlinedButton(
                             onPressed: _guardando
                                 ? null
-                                : () => Navigator.pop(context),
+                                : () {
+                                    if (widget.onCancelar != null) {
+                                      widget.onCancelar!();
+                                    } else {
+                                      Navigator.pop(context);
+                                    }
+                                  },
                             style: OutlinedButton.styleFrom(
                               foregroundColor: AppColors.textSecondary,
                               side: const BorderSide(color: AppColors.border),

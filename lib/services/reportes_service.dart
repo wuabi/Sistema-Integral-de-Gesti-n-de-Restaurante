@@ -42,6 +42,7 @@ class ReporteDatos {
   final double ingresos;
   final int cantidadPagos;
   final int cantidadPedidos;
+  final double ticketPromedio;
   final Map<String, int> pedidosPorEstado;
   final List<PlatilloVendido> platillosMasVendidos;
   final List<VentaPorMetodo> ventasPorMetodo;
@@ -52,6 +53,7 @@ class ReporteDatos {
     required this.ingresos,
     required this.cantidadPagos,
     required this.cantidadPedidos,
+    required this.ticketPromedio,
     required Map<String, int> pedidosPorEstado,
     required List<PlatilloVendido> platillosMasVendidos,
     required List<VentaPorMetodo> ventasPorMetodo,
@@ -119,14 +121,18 @@ class ReportesService {
       estados[estado] = (estados[estado] ?? 0) + 1;
     }
 
-    // Obtener únicamente los pedidos pagados del período.
-    final pedidosPagados = pedidosPeriodo.where((doc) {
-      return (doc.data()['estado'] ?? '').toString().toLowerCase() == 'pagado';
+    // Filtrar pagos por fecha de pago.
+    final pagosPeriodo = pagosDocs.where((doc) {
+      final fecha = _obtenerFecha(doc.data()['fechaPago']);
+      return !fecha.isBefore(inicio) && fecha.isBefore(finExclusivo);
     }).toList();
 
-    final idsPedidosPagados = pedidosPagados.map((doc) => doc.id).toSet();
+    final idsPedidosPagados = pagosPeriodo
+        .map((doc) => (doc.data()['pedidoId'] ?? '').toString())
+        .where((pedidoId) => pedidoId.isNotEmpty)
+        .toSet();
 
-    // Agrupar platillos de pedidos pagados.
+    // Agrupar platillos de pedidos pagados dentro del período de pago.
     final cantidadesPlatillos = <String, int>{};
     final totalesPlatillos = <String, double>{};
 
@@ -154,12 +160,6 @@ class ReportesService {
       );
     }).toList()..sort((a, b) => b.cantidad.compareTo(a.cantidad));
 
-    // Filtrar pagos por fecha de pago.
-    final pagosPeriodo = pagosDocs.where((doc) {
-      final fecha = _obtenerFecha(doc.data()['fechaPago']);
-      return !fecha.isBefore(inicio) && fecha.isBefore(finExclusivo);
-    }).toList();
-
     // Calcular ingresos por pagos registrados.
     double ingresos = 0;
     final ingresosPorMetodo = <String, double>{};
@@ -167,7 +167,10 @@ class ReportesService {
 
     for (final doc in pagosPeriodo) {
       final datos = doc.data();
-      final monto = (datos['monto'] as num?)?.toDouble() ?? 0;
+      final monto =
+          (datos['montoTotal'] as num?)?.toDouble() ??
+          (datos['monto'] as num?)?.toDouble() ??
+          0;
       final metodo = (datos['metodoPago'] ?? 'otro').toString();
       final fecha = _soloFecha(_obtenerFecha(datos['fechaPago']));
 
@@ -195,19 +198,29 @@ class ReportesService {
     for (final pagoDoc in pagosPeriodo) {
       final datos = pagoDoc.data();
       final pedidoId = (datos['pedidoId'] ?? '').toString();
-      final monto = (datos['monto'] as num?)?.toDouble() ?? 0;
+      final monto =
+          (datos['montoTotal'] as num?)?.toDouble() ??
+          (datos['monto'] as num?)?.toDouble() ??
+          0;
 
       totalesPorPedido[pedidoId] = monto;
     }
 
-    for (final pedidoDoc in pedidosPagados) {
-      final datos = pedidoDoc.data();
+    final pedidosPorId = <String, Map<String, dynamic>>{};
+    for (final pedidoDoc in pedidosDocs) {
+      pedidosPorId[pedidoDoc.id] = pedidoDoc.data();
+    }
+
+    for (final pedidoId in idsPedidosPagados) {
+      final datos = pedidosPorId[pedidoId];
+      if (datos == null) continue;
+
       final mesaId = (datos['mesaId'] ?? 'Sin mesa').toString();
 
       pedidosPorMesa[mesaId] = (pedidosPorMesa[mesaId] ?? 0) + 1;
 
       ventasPorMesa[mesaId] =
-          (ventasPorMesa[mesaId] ?? 0) + (totalesPorPedido[pedidoDoc.id] ?? 0);
+          (ventasPorMesa[mesaId] ?? 0) + (totalesPorPedido[pedidoId] ?? 0);
     }
 
     final mesas = pedidosPorMesa.keys.map((mesaId) {
@@ -222,6 +235,9 @@ class ReportesService {
       ingresos: ingresos,
       cantidadPagos: pagosPeriodo.length,
       cantidadPedidos: pedidosPeriodo.length,
+      ticketPromedio: pagosPeriodo.isEmpty
+          ? 0.0
+          : (ingresos * 100 / pagosPeriodo.length).roundToDouble() / 100,
       pedidosPorEstado: estados,
       platillosMasVendidos: platillos.take(5).toList(),
       ventasPorMetodo: metodos,

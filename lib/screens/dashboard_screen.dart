@@ -4,7 +4,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../utils/app_colors.dart';
 
 class DashboardScreen extends StatelessWidget {
-  const DashboardScreen({super.key});
+  final ValueChanged<int> onNavigate;
+
+  const DashboardScreen({super.key, required this.onNavigate});
 
   Widget _indicadorDinamico({
     required String coleccion,
@@ -37,39 +39,109 @@ class DashboardScreen extends StatelessWidget {
     );
   }
 
+  Widget _platillosDisponiblesIndicador() {
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance.collection('categorias').snapshots(),
+      builder: (context, categoriasSnapshot) {
+        final categoriasActivas = categoriasSnapshot.hasData
+            ? categoriasSnapshot.data!.docs
+                  .where((doc) => doc.data()['activo'] == true)
+                  .map((doc) => doc.id)
+                  .toSet()
+            : <String>{};
+
+        return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: FirebaseFirestore.instance
+              .collection('platillos')
+              .snapshots(),
+          builder: (context, platillosSnapshot) {
+            final cantidad = platillosSnapshot.hasData
+                ? platillosSnapshot.data!.docs.where((doc) {
+                    final datos = doc.data();
+                    return datos['disponible'] == true &&
+                        categoriasActivas.contains(datos['categoriaId']);
+                  }).length
+                : 0;
+
+            return IndicadorCard(
+              titulo: 'Platillos disponibles',
+              valor: platillosSnapshot.hasError ? 'Error' : '$cantidad',
+              descripcion: 'Disponibles en categorías activas',
+              icono: Icons.restaurant_menu,
+            );
+          },
+        );
+      },
+    );
+  }
+
   List<Widget> _indicadores() {
     return [
+      _platillosDisponiblesIndicador(),
+      _indicadorDinamico(
+        coleccion: 'categorias',
+        titulo: 'Categorías activas',
+        descripcion: 'Categorías disponibles',
+        icono: Icons.table_restaurant,
+        calcular: (docs) =>
+            '${docs.where((doc) => doc.data()['activo'] == true).length}',
+      ),
+
       _indicadorDinamico(
         coleccion: 'mesas',
-        titulo: 'Mesas registradas',
-        descripcion: 'Total de mesas',
+        titulo: 'Mesas disponibles',
+        descripcion: 'Listas para recibir pedidos',
+        icono: Icons.event_available,
+        calcular: (docs) =>
+            '${docs.where((doc) => doc.data()['estado'] == 'disponible').length}',
+      ),
+
+      _indicadorDinamico(
+        coleccion: 'mesas',
+        titulo: 'Mesas ocupadas',
+        descripcion: 'Con pedido activo',
         icono: Icons.table_restaurant,
-        calcular: (docs) => '${docs.length}',
+        calcular: (docs) =>
+            '${docs.where((doc) => doc.data()['estado'] == 'ocupada').length}',
       ),
 
       _indicadorDinamico(
         coleccion: 'pedidos',
         titulo: 'Pedidos activos',
-        descripcion: 'Pedidos pendientes y en proceso',
+        descripcion: 'Pendientes, en preparación, listos o entregados',
         icono: Icons.receipt_long,
-        calcular: (docs) {
-          final activos = docs.where((doc) {
-            final estado = doc.data()['estado'];
-            return ['pendiente', 'en_preparacion', 'listo'].contains(estado);
-          }).length;
-
-          return '$activos';
-        },
+        calcular: (docs) =>
+            '${docs.where((doc) {
+              final estado = doc.data()['estado'];
+              return ['pendiente', 'en_preparacion', 'listo', 'entregado'].contains(estado);
+            }).length}',
       ),
 
       _indicadorDinamico(
-        coleccion: 'platillos',
-        titulo: 'Platillos',
-        descripcion: 'En el menú',
-        icono: Icons.restaurant_menu,
-        calcular: (docs) {
-          return '${docs.where((doc) => doc.data()['disponible'] == true).length}';
-        },
+        coleccion: 'pedidos',
+        titulo: 'Pedidos pendientes',
+        descripcion: 'A preparar',
+        icono: Icons.pending_actions,
+        calcular: (docs) =>
+            '${docs.where((doc) => doc.data()['estado'] == 'pendiente').length}',
+      ),
+
+      _indicadorDinamico(
+        coleccion: 'pedidos',
+        titulo: 'En preparación',
+        descripcion: 'Pedidos en cocina',
+        icono: Icons.soup_kitchen,
+        calcular: (docs) =>
+            '${docs.where((doc) => doc.data()['estado'] == 'en_preparacion').length}',
+      ),
+
+      _indicadorDinamico(
+        coleccion: 'pedidos',
+        titulo: 'Pendientes de cobro',
+        descripcion: 'Pedidos entregados',
+        icono: Icons.request_quote,
+        calcular: (docs) =>
+            '${docs.where((doc) => doc.data()['estado'] == 'entregado').length}',
       ),
 
       _indicadorDinamico(
@@ -98,6 +170,53 @@ class DashboardScreen extends StatelessWidget {
           }
 
           return 'L ${total.toStringAsFixed(2)}';
+        },
+      ),
+
+      _indicadorDinamico(
+        coleccion: 'pagos',
+        titulo: 'Pedidos pagados hoy',
+        descripcion: 'Pagos registrados durante el día',
+        icono: Icons.receipt,
+        calcular: (docs) {
+          final ahora = DateTime.now();
+          final inicio = DateTime(ahora.year, ahora.month, ahora.day);
+          final fin = inicio.add(const Duration(days: 1));
+          final cantidad = docs.where((doc) {
+            final fecha = doc.data()['fechaPago'];
+            if (fecha is! Timestamp) return false;
+            final fechaPago = fecha.toDate();
+            return !fechaPago.isBefore(inicio) && fechaPago.isBefore(fin);
+          }).length;
+          return '$cantidad';
+        },
+      ),
+
+      _indicadorDinamico(
+        coleccion: 'pagos',
+        titulo: 'Ticket promedio del día',
+        descripcion: 'Ingresos / pagos del día',
+        icono: Icons.analytics_outlined,
+        calcular: (docs) {
+          final ahora = DateTime.now();
+          final inicio = DateTime(ahora.year, ahora.month, ahora.day);
+          final fin = inicio.add(const Duration(days: 1));
+          double total = 0;
+          int cantidad = 0;
+
+          for (final doc in docs) {
+            final datos = doc.data();
+            final fecha = datos['fechaPago'];
+            if (fecha is! Timestamp) continue;
+            final fechaPago = fecha.toDate();
+            if (!fechaPago.isBefore(inicio) && fechaPago.isBefore(fin)) {
+              total += (datos['montoTotal'] as num?)?.toDouble() ?? 0;
+              cantidad++;
+            }
+          }
+
+          final promedio = cantidad == 0 ? 0.0 : total / cantidad;
+          return 'L ${promedio.toStringAsFixed(2)}';
         },
       ),
     ];
@@ -248,26 +367,30 @@ class DashboardScreen extends StatelessWidget {
           Wrap(
             spacing: 15,
             runSpacing: 15,
-            children: const [
+            children: [
               AccesoRapido(
                 titulo: 'Nuevo pedido',
                 descripcion: 'Registrar una nueva orden',
                 icono: Icons.add_shopping_cart,
+                onTap: () => onNavigate(5),
               ),
               AccesoRapido(
                 titulo: 'Administrar mesas',
                 descripcion: 'Consultar disponibilidad',
                 icono: Icons.table_restaurant_outlined,
+                onTap: () => onNavigate(4),
               ),
               AccesoRapido(
                 titulo: 'Panel de cocina',
                 descripcion: 'Ver pedidos en preparación',
                 icono: Icons.soup_kitchen_outlined,
+                onTap: () => onNavigate(9),
               ),
               AccesoRapido(
                 titulo: 'Caja y cobros',
                 descripcion: 'Gestionar pagos',
                 icono: Icons.point_of_sale_outlined,
+                onTap: () => onNavigate(10),
               ),
             ],
           ),
@@ -375,52 +498,58 @@ class AccesoRapido extends StatelessWidget {
   final String titulo;
   final String descripcion;
   final IconData icono;
+  final VoidCallback onTap;
 
   const AccesoRapido({
     super.key,
     required this.titulo,
     required this.descripcion,
     required this.icono,
+    required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 230,
-      padding: const EdgeInsets.all(17),
-      decoration: BoxDecoration(
-        color: AppColors.charcoal800,
-        borderRadius: BorderRadius.circular(11),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        children: [
-          Icon(icono, color: AppColors.gold400, size: 25),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  titulo,
-                  style: const TextStyle(
-                    color: AppColors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(11),
+      child: Container(
+        width: 230,
+        padding: const EdgeInsets.all(17),
+        decoration: BoxDecoration(
+          color: AppColors.charcoal800,
+          borderRadius: BorderRadius.circular(11),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Row(
+          children: [
+            Icon(icono, color: AppColors.gold400, size: 25),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    titulo,
+                    style: const TextStyle(
+                      color: AppColors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 5),
-                Text(
-                  descripcion,
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 10,
+                  const SizedBox(height: 5),
+                  Text(
+                    descripcion,
+                    style: const TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 10,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

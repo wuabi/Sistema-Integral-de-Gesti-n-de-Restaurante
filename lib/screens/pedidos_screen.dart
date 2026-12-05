@@ -3,12 +3,17 @@ import 'package:flutter/material.dart';
 import '../models/pedido.dart';
 import '../services/pedidos_service.dart';
 import '../utils/app_colors.dart';
-import 'pedido_detalle_screen.dart';
 import '../utils/formatos.dart';
-import 'nuevo_pedido_screen.dart';
 
 class PedidosScreen extends StatefulWidget {
-  const PedidosScreen({super.key});
+  final ValueChanged<Pedido> onEditarPedido;
+  final ValueChanged<Pedido> onVerDetalle;
+
+  const PedidosScreen({
+    super.key,
+    required this.onEditarPedido,
+    required this.onVerDetalle,
+  });
 
   @override
   State<PedidosScreen> createState() => _PedidosScreenState();
@@ -190,14 +195,70 @@ class _PedidosScreenState extends State<PedidosScreen> {
   }
 
   Future<void> _cancelarPedido(Pedido pedido) async {
-    final confirmado = await _confirmarAccion(
-      titulo: 'Cancelar pedido',
-      mensaje:
-          '¿Estás seguro de cancelar ${pedido.numeroPedido}? Esta acción liberará la mesa si todavía está asociada a este pedido.',
-      textoBoton: 'Sí, cancelar',
+    final motivoController = TextEditingController();
+
+    final confirmado = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        return AlertDialog(
+          backgroundColor: AppColors.charcoal800,
+          title: const Text(
+            'Cancelar pedido',
+            style: TextStyle(color: AppColors.gold300),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '¿Estás seguro de cancelar ${pedido.numeroPedido}? Esta acción liberará la mesa si todavía está asociada a este pedido.',
+                style: const TextStyle(color: AppColors.white),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: motivoController,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                  labelText: 'Motivo de cancelación',
+                  hintText: 'Ingresa el motivo',
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text(
+                'Volver',
+                style: TextStyle(color: AppColors.textSecondary),
+              ),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.danger,
+                foregroundColor: AppColors.white,
+              ),
+              child: const Text('Sí, cancelar'),
+            ),
+          ],
+        );
+      },
     );
 
-    if (!mounted || !confirmado) return;
+    final motivo = motivoController.text.trim();
+    motivoController.dispose();
+
+    if (!mounted || confirmado != true || motivo.isEmpty) {
+      if (motivo.isEmpty && confirmado == true) {
+        _mostrarMensaje(
+          'Debes ingresar el motivo de cancelación.',
+          error: true,
+        );
+      }
+      return;
+    }
 
     setState(() => _pedidoProcesando = pedido.id);
 
@@ -205,6 +266,7 @@ class _PedidosScreenState extends State<PedidosScreen> {
       await _pedidosServicio.cambiarEstadoPedido(
         pedidoId: pedido.id,
         nuevoEstado: 'cancelado',
+        motivoCancelacion: motivo,
       );
 
       if (!mounted) return;
@@ -225,21 +287,11 @@ class _PedidosScreenState extends State<PedidosScreen> {
   }
 
   void _mostrarDetalle(Pedido pedido) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => PedidoDetalleScreen(pedido: pedido),
-      ),
-    );
+    widget.onVerDetalle(pedido);
   }
 
-  Future<void> _editarPedido(Pedido pedido) async {
-    await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => NuevoPedidoScreen(pedidoEditar: pedido),
-      ),
-    );
+  void _editarPedido(Pedido pedido) {
+    widget.onEditarPedido(pedido);
   }
 
   @override
@@ -606,11 +658,7 @@ class _PedidosScreenState extends State<PedidosScreen> {
                     foregroundColor: AppColors.charcoal950,
                   ),
                 ),
-              if ([
-                'pendiente',
-                'en_preparacion',
-                'listo',
-              ].contains(pedido.estado))
+              if (['pendiente', 'en_preparacion'].contains(pedido.estado))
                 TextButton.icon(
                   onPressed: procesando ? null : () => _cancelarPedido(pedido),
                   icon: const Icon(Icons.cancel_outlined, size: 17),

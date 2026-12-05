@@ -48,7 +48,7 @@ class Validaciones {
     return null;
   }
 
-  /// Comprueba que un precio no sea negativo.
+  /// Comprueba que un precio sea mayor que cero.
   static String? validarPrecio(String? valor) {
     if (valor == null || valor.trim().isEmpty) {
       return 'El precio es obligatorio';
@@ -56,7 +56,7 @@ class Validaciones {
 
     final precio = double.tryParse(valor.trim());
 
-    if (precio == null || !precio.isFinite || precio < 0) {
+    if (precio == null || !precio.isFinite || precio <= 0) {
       return 'Ingrese un precio válido';
     }
 

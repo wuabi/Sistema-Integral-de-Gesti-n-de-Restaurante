@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'platillo_form_screen.dart';
 import '../models/categoria.dart';
 import '../models/platillo.dart';
 import '../services/categorias_service.dart';
@@ -9,7 +8,9 @@ import '../utils/app_colors.dart';
 import '../utils/formatos.dart';
 
 class PlatillosScreen extends StatefulWidget {
-  const PlatillosScreen({super.key});
+  final ValueChanged<Platillo> onEditarPlatillo;
+
+  const PlatillosScreen({super.key, required this.onEditarPlatillo});
 
   @override
   State<PlatillosScreen> createState() => _PlatillosScreenState();
@@ -803,13 +804,7 @@ class _PlatillosScreenState extends State<PlatillosScreen> {
                 ),
                 onSelected: (opcion) {
                   if (opcion == 'editar') {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) =>
-                            PlatilloFormScreen(platillo: platillo),
-                      ),
-                    );
+                    widget.onEditarPlatillo(platillo);
                   } else if (opcion == 'disponibilidad') {
                     _cambiarDisponibilidad(platillo);
                   } else if (opcion == 'eliminar') {

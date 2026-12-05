@@ -17,8 +17,13 @@ import '../services/detalle_pedidos_service.dart';
 
 class NuevoPedidoScreen extends StatefulWidget {
   final Pedido? pedidoEditar;
+  final VoidCallback? onPedidoGuardado;
 
-  const NuevoPedidoScreen({super.key, this.pedidoEditar});
+  const NuevoPedidoScreen({
+    super.key,
+    this.pedidoEditar,
+    this.onPedidoGuardado,
+  });
 
   @override
   State<NuevoPedidoScreen> createState() => _NuevoPedidoScreenState();
@@ -38,6 +43,7 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
   final _personasController = TextEditingController(text: '2');
   final _observacionesController = TextEditingController();
   final _busquedaController = TextEditingController();
+  final _descuentoController = TextEditingController(text: '0');
 
   String? _mesaId;
   String _busqueda = '';
@@ -59,6 +65,9 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
       _clienteController.text = pedido.cliente;
       _personasController.text = pedido.cantidadPersonas.toString();
       _observacionesController.text = pedido.observaciones;
+      _descuentoController.text = pedido.descuento
+          .toStringAsFixed(2)
+          .replaceFirst(RegExp(r'\.00$'), '');
 
       _cargandoEdicion = true;
       _cargarDetallesPedido(pedido.id);
@@ -98,6 +107,7 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
     _personasController.dispose();
     _observacionesController.dispose();
     _busquedaController.dispose();
+    _descuentoController.dispose();
     super.dispose();
   }
 
@@ -185,7 +195,10 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
       return;
     }
     final cantidadPersonas = int.parse(_personasController.text.trim());
-
+    final descuento = Calculos.redondearDosDecimales(
+      double.tryParse(_descuentoController.text.trim().replaceAll(',', '.')) ??
+          0,
+    );
     final detalles = <DetallePedido>[];
 
     for (final entrada in _carrito.entries) {
@@ -221,6 +234,20 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
       );
     }
 
+    final subtotalPreliminar = Calculos.calcularSubtotalPedido(
+      detalles.map((detalle) => detalle.subtotal).toList(),
+    );
+
+    if (!descuento.isFinite ||
+        descuento < 0 ||
+        descuento > subtotalPreliminar) {
+      _mostrarMensaje(
+        'El descuento debe estar entre cero y el subtotal.',
+        error: true,
+      );
+      return;
+    }
+
     setState(() => _guardando = true);
 
     try {
@@ -230,6 +257,7 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
           cliente: _clienteController.text.trim(),
           cantidadPersonas: cantidadPersonas,
           detalles: detalles,
+          descuento: descuento,
           observaciones: _observacionesController.text.trim(),
         );
       } else {
@@ -238,10 +266,17 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
           cliente: _clienteController.text.trim(),
           cantidadPersonas: cantidadPersonas,
           detalles: detalles,
+          descuento: descuento,
           observaciones: _observacionesController.text.trim(),
         );
       }
       if (!mounted) return;
+
+      if (widget.pedidoEditar != null) {
+        _mostrarMensaje('Pedido actualizado correctamente.');
+        widget.onPedidoGuardado?.call();
+        return;
+      }
 
       setState(() {
         _carrito.clear();
@@ -249,6 +284,7 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
         _clienteController.clear();
         _personasController.text = '2';
         _observacionesController.clear();
+        _descuentoController.text = '0';
         _guardando = false;
       });
 
@@ -740,6 +776,54 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 20),
+          TextField(
+            controller: _descuentoController,
+            enabled: !_guardando,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            onChanged: (_) => setState(() {}),
+            decoration: _decoracion('Descuento (L)').copyWith(
+              prefixIcon: const Icon(
+                Icons.discount_outlined,
+                color: AppColors.gold400,
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Builder(
+            builder: (context) {
+              final descuento = Calculos.redondearDosDecimales(
+                double.tryParse(
+                      _descuentoController.text.trim().replaceAll(',', '.'),
+                    ) ??
+                    0,
+              );
+              final total = Calculos.calcularTotal(
+                subtotal: subtotal,
+                descuento: descuento,
+              );
+              return Row(
+                children: [
+                  const Text(
+                    'Total:',
+                    style: TextStyle(
+                      color: AppColors.white,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(
+                    Formatos.moneda(total),
+                    style: const TextStyle(
+                      color: AppColors.gold300,
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
           const SizedBox(height: 20),
           SizedBox(

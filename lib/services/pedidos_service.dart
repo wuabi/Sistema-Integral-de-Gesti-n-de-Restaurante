@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/detalle_pedido.dart';
 import '../models/mesa.dart';
 import '../models/pedido.dart';
+import '../utils/calculos.dart';
 
 class PedidosService {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
@@ -98,10 +99,29 @@ class PedidosService {
           );
         }
 
+        final categoriaId = (datosPlatillo['categoriaId'] ?? '').toString();
+        if (categoriaId.isEmpty) {
+          throw Exception('El platillo no tiene una categoría asignada.');
+        }
+
+        final categoriaSnapshot = await transaccion.get(
+          _db.collection('categorias').doc(categoriaId),
+        );
+
+        if (!categoriaSnapshot.exists ||
+            categoriaSnapshot.data()!['activo'] != true) {
+          throw Exception(
+            'El platillo ${datosPlatillo['nombre']} pertenece a una categoría inactiva.',
+          );
+        }
+
         final precio = (datosPlatillo['precio'] as num).toDouble();
         final nombre = datosPlatillo['nombre'] as String? ?? '';
 
-        final importe = precio * detalleSolicitado.cantidad;
+        final importe = Calculos.calcularSubtotalPlatillo(
+          precio: precio,
+          cantidad: detalleSolicitado.cantidad,
+        );
         subtotal += importe;
 
         detallesFinales.add(
@@ -117,14 +137,20 @@ class PedidosService {
           ),
         );
       }
-      if (descuento > subtotal) {
+      final descuentoRedondeado = Calculos.redondearDosDecimales(descuento);
+      if (descuentoRedondeado > subtotal) {
         throw Exception('El descuento no puede ser mayor que el subtotal.');
       }
-
-      final total = subtotal - descuento;
+      subtotal = Calculos.calcularSubtotalPedido(
+        detallesFinales.map((detalle) => detalle.subtotal).toList(),
+      );
+      final total = Calculos.calcularTotal(
+        subtotal: subtotal,
+        descuento: descuentoRedondeado,
+      );
 
       final ahora = DateTime.now();
-      final numeroPedido = 'PED-${ahora.microsecondsSinceEpoch}';
+      final numeroPedido = 'PED-${pedidoRef.id}';
 
       final pedido = Pedido(
         id: pedidoRef.id,
@@ -135,7 +161,7 @@ class PedidosService {
         estado: 'pendiente',
         fechaCreacion: ahora,
         subtotal: subtotal,
-        descuento: descuento,
+        descuento: descuentoRedondeado,
         total: total,
         observaciones: observaciones.trim(),
       );
@@ -161,6 +187,7 @@ class PedidosService {
     required String cliente,
     required int cantidadPersonas,
     required List<DetallePedido> detalles,
+    double descuento = 0,
     String observaciones = '',
   }) async {
     if (pedidoId.isEmpty) {
@@ -237,10 +264,23 @@ class PedidosService {
       // dentro de la transacción.
       final detallesAnterioresSnapshots =
           <DocumentSnapshot<Map<String, dynamic>>>[];
+      final preciosHistoricos = <String, double>{};
+      final nombresHistoricos = <String, String>{};
 
       for (final documento in detallesAnterioresQuery.docs) {
         final snapshot = await transaccion.get(documento.reference);
         detallesAnterioresSnapshots.add(snapshot);
+
+        if (snapshot.exists) {
+          final datos = snapshot.data()!;
+          final platilloId = (datos['platilloId'] ?? '').toString();
+          if (platilloId.isNotEmpty) {
+            preciosHistoricos[platilloId] =
+                (datos['precioUnitario'] as num?)?.toDouble() ?? 0;
+            nombresHistoricos[platilloId] = (datos['nombrePlatillo'] ?? '')
+                .toString();
+          }
+        }
       }
 
       // Lectura de los platillos.
@@ -269,10 +309,32 @@ class PedidosService {
           throw Exception('El platillo ${datos['nombre']} no está disponible.');
         }
 
-        final precio = (datos['precio'] as num).toDouble();
-        final nombre = datos['nombre'] as String? ?? '';
+        final categoriaId = (datos['categoriaId'] ?? '').toString();
+        if (categoriaId.isEmpty) {
+          throw Exception('El platillo no tiene una categoría asignada.');
+        }
 
-        final importe = precio * solicitado.cantidad;
+        final categoriaRef = _db.collection('categorias').doc(categoriaId);
+        final categoriaSnapshot = await transaccion.get(categoriaRef);
+
+        if (!categoriaSnapshot.exists ||
+            categoriaSnapshot.data()!['activo'] != true) {
+          throw Exception(
+            'El platillo ${datos['nombre']} pertenece a una categoría inactiva.',
+          );
+        }
+
+        final precioHistorico = preciosHistoricos[platilloSnapshot.id];
+        final precio = precioHistorico ?? (datos['precio'] as num).toDouble();
+        final nombre =
+            nombresHistoricos[platilloSnapshot.id] ??
+            datos['nombre'] as String? ??
+            '';
+
+        final importe = Calculos.calcularSubtotalPlatillo(
+          precio: precio,
+          cantidad: solicitado.cantidad,
+        );
         subtotal += importe;
 
         detallesFinales.add(
@@ -289,12 +351,20 @@ class PedidosService {
         );
       }
 
-      // Conservar el descuento existente.
-      if (pedido.descuento > subtotal) {
+      final descuentoRedondeado = Calculos.redondearDosDecimales(descuento);
+      if (!descuentoRedondeado.isFinite ||
+          descuentoRedondeado < 0 ||
+          descuentoRedondeado > subtotal) {
         throw Exception('El descuento no puede ser mayor que el subtotal.');
       }
 
-      final total = subtotal - pedido.descuento;
+      subtotal = Calculos.calcularSubtotalPedido(
+        detallesFinales.map((detalle) => detalle.subtotal).toList(),
+      );
+      final total = Calculos.calcularTotal(
+        subtotal: subtotal,
+        descuento: descuentoRedondeado,
+      );
 
       // Todas las lecturas ya finalizaron.
       // A partir de aquí comienzan las escrituras.
@@ -303,6 +373,7 @@ class PedidosService {
         'cliente': cliente.trim().isEmpty ? 'Consumidor Final' : cliente.trim(),
         'cantidadPersonas': cantidadPersonas,
         'subtotal': subtotal,
+        'descuento': descuentoRedondeado,
         'total': total,
         'observaciones': observaciones.trim(),
       });
@@ -343,10 +414,22 @@ class PedidosService {
     return Pedido.fromMap(documento.id, documento.data()!);
   }
 
+  /// Observa los cambios de un pedido específico en tiempo real.
+  Stream<Pedido?> observarPedidoPorId(String id) {
+    return _db.collection(_coleccionPedidos).doc(id).snapshots().map((
+      documento,
+    ) {
+      if (!documento.exists) return null;
+
+      return Pedido.fromMap(documento.id, documento.data()!);
+    });
+  }
+
   /// Cambia el estado de un pedido y libera la mesa si se cancela.
   Future<void> cambiarEstadoPedido({
     required String pedidoId,
     required String nuevoEstado,
+    String motivoCancelacion = '',
   }) async {
     const estadosPermitidos = [
       'en_preparacion',
@@ -357,6 +440,9 @@ class PedidosService {
 
     if (!estadosPermitidos.contains(nuevoEstado)) {
       throw Exception('El estado solicitado no es válido.');
+    }
+    if (nuevoEstado == 'cancelado' && motivoCancelacion.trim().isEmpty) {
+      throw Exception('Debes ingresar el motivo de cancelación.');
     }
 
     final pedidoRef = _db.collection(_coleccionPedidos).doc(pedidoId);
@@ -375,7 +461,7 @@ class PedidosService {
       const transiciones = {
         'pendiente': ['en_preparacion', 'cancelado'],
         'en_preparacion': ['listo', 'cancelado'],
-        'listo': ['entregado', 'cancelado'],
+        'listo': ['entregado'],
         'entregado': [],
         'pagado': [],
         'cancelado': [],
@@ -400,6 +486,10 @@ class PedidosService {
         'estado': nuevoEstado,
         if (nuevoEstado == 'cancelado')
           'fechaCierre': FieldValue.serverTimestamp(),
+        if (nuevoEstado == 'cancelado')
+          'observaciones': pedido.observaciones.trim().isEmpty
+              ? 'Cancelado: ${motivoCancelacion.trim()}'
+              : '${pedido.observaciones.trim()}\nCancelado: ${motivoCancelacion.trim()}',
       });
 
       if (nuevoEstado == 'cancelado' &&

@@ -33,12 +33,33 @@ class CategoriasService {
 
   // Agregar categoría.
   Future<void> agregarCategoria(Categoria categoria) async {
+    await _validarNombreUnico(categoria);
     await _coleccion.add(categoria.toMap());
   }
 
   // Actualizar categoría.
   Future<void> actualizarCategoria(Categoria categoria) async {
+    await _validarNombreUnico(categoria);
     await _coleccion.doc(categoria.id).update(categoria.toMap());
+  }
+
+  Future<void> _validarNombreUnico(Categoria categoria) async {
+    final nombre = categoria.nombre.trim().toLowerCase();
+    if (nombre.isEmpty) {
+      throw Exception('El nombre de la categoría es obligatorio.');
+    }
+
+    final resultado = await _coleccion.get();
+    for (final documento in resultado.docs) {
+      if (documento.id == categoria.id) continue;
+      final nombreExistente = (documento.data()['nombre'] ?? '')
+          .toString()
+          .trim()
+          .toLowerCase();
+      if (nombreExistente == nombre) {
+        throw Exception('Ya existe una categoría con ese nombre.');
+      }
+    }
   }
 
   // Cambiar estado.

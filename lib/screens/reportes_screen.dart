@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
 
 import '../services/reportes_service.dart';
 import '../utils/app_colors.dart';
@@ -232,9 +235,249 @@ class _ReportesScreenState extends State<ReportesScreen> {
               foregroundColor: AppColors.charcoal950,
             ),
           ),
+          ElevatedButton.icon(
+            onPressed: _imprimirReporte,
+            icon: const Icon(Icons.print_outlined, size: 18),
+            label: const Text('Imprimir reporte'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.gold400,
+              foregroundColor: AppColors.charcoal950,
+            ),
+          ),
         ],
       ),
     );
+  }
+
+  Future<void> _imprimirReporte() async {
+    try {
+      final reporte = await _reporteFuture;
+      final documento = pw.Document();
+
+      pw.Widget filaPdf(String etiqueta, String valor) {
+        return pw.Padding(
+          padding: const pw.EdgeInsets.symmetric(vertical: 5),
+          child: pw.Row(
+            children: [
+              pw.Expanded(
+                child: pw.Text(
+                  etiqueta,
+                  style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+                ),
+              ),
+              pw.SizedBox(width: 12),
+              pw.Text(valor),
+            ],
+          ),
+        );
+      }
+
+      pw.Widget tablaPdf(List<String> encabezados, List<List<String>> filas) {
+        return pw.Table(
+          border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.5),
+          columnWidths: const {
+            0: pw.FlexColumnWidth(3),
+            1: pw.FlexColumnWidth(2),
+            2: pw.FlexColumnWidth(2),
+          },
+          children: [
+            pw.TableRow(
+              decoration: const pw.BoxDecoration(color: PdfColors.grey300),
+              children: encabezados
+                  .map(
+                    (texto) => pw.Padding(
+                      padding: const pw.EdgeInsets.all(6),
+                      child: pw.Text(
+                        texto,
+                        style: pw.TextStyle(
+                          fontWeight: pw.FontWeight.bold,
+                          fontSize: 9,
+                        ),
+                      ),
+                    ),
+                  )
+                  .toList(),
+            ),
+            ...filas.map(
+              (fila) => pw.TableRow(
+                children: fila
+                    .map(
+                      (texto) => pw.Padding(
+                        padding: const pw.EdgeInsets.all(6),
+                        child: pw.Text(
+                          texto,
+                          style: const pw.TextStyle(fontSize: 9),
+                        ),
+                      ),
+                    )
+                    .toList(),
+              ),
+            ),
+          ],
+        );
+      }
+
+      documento.addPage(
+        pw.MultiPage(
+          pageFormat: PdfPageFormat.a4,
+          margin: const pw.EdgeInsets.all(36),
+          build: (context) {
+            return [
+              pw.Center(
+                child: pw.Column(
+                  children: [
+                    pw.Text(
+                      'BRASA & ORO',
+                      style: pw.TextStyle(
+                        fontSize: 22,
+                        fontWeight: pw.FontWeight.bold,
+                      ),
+                    ),
+                    pw.SizedBox(height: 4),
+                    pw.Text(
+                      'REPORTE DE VENTAS E HISTORIAL',
+                      style: pw.TextStyle(
+                        fontSize: 14,
+                        fontWeight: pw.FontWeight.bold,
+                      ),
+                    ),
+                    pw.SizedBox(height: 6),
+                    pw.Text(
+                      'Período: ${_formatearFecha(_fechaInicio)} - ${_formatearFecha(_fechaFin)}',
+                    ),
+                  ],
+                ),
+              ),
+              pw.SizedBox(height: 20),
+              pw.Divider(),
+              pw.Text(
+                'RESUMEN GENERAL',
+                style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+              ),
+              pw.SizedBox(height: 8),
+              filaPdf('Ingresos registrados', _dinero(reporte.ingresos)),
+              filaPdf('Pagos realizados', '${reporte.cantidadPagos}'),
+              filaPdf('Pedidos registrados', '${reporte.cantidadPedidos}'),
+              filaPdf('Ticket promedio', _dinero(reporte.ticketPromedio)),
+              pw.SizedBox(height: 14),
+              pw.Text(
+                'PEDIDOS POR ESTADO',
+                style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+              ),
+              pw.SizedBox(height: 8),
+              ...reporte.pedidosPorEstado.entries.map(
+                (entrada) =>
+                    filaPdf(_nombreEstado(entrada.key), '${entrada.value}'),
+              ),
+              pw.SizedBox(height: 14),
+              pw.Text(
+                'PLATILLOS MÁS VENDIDOS',
+                style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+              ),
+              pw.SizedBox(height: 8),
+              reporte.platillosMasVendidos.isEmpty
+                  ? pw.Text('No hay platillos vendidos en el período.')
+                  : tablaPdf(
+                      ['Platillo', 'Cantidad', 'Ventas'],
+                      reporte.platillosMasVendidos
+                          .map(
+                            (platillo) => [
+                              platillo.nombre,
+                              '${platillo.cantidad}',
+                              _dinero(platillo.total),
+                            ],
+                          )
+                          .toList(),
+                    ),
+              pw.SizedBox(height: 14),
+              pw.Text(
+                'INGRESOS POR MÉTODO DE PAGO',
+                style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+              ),
+              pw.SizedBox(height: 8),
+              reporte.ventasPorMetodo.isEmpty
+                  ? pw.Text('No hay pagos registrados en el período.')
+                  : tablaPdf(
+                      ['Método', 'Total', ''],
+                      reporte.ventasPorMetodo
+                          .map(
+                            (venta) => [
+                              _nombreMetodo(venta.metodo),
+                              _dinero(venta.total),
+                              '',
+                            ],
+                          )
+                          .toList(),
+                    ),
+              pw.SizedBox(height: 14),
+              pw.Text(
+                'VENTAS POR DÍA',
+                style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+              ),
+              pw.SizedBox(height: 8),
+              reporte.ventasPorDia.isEmpty
+                  ? pw.Text('No hay ventas registradas en el período.')
+                  : tablaPdf(
+                      ['Fecha', 'Ventas', ''],
+                      reporte.ventasPorDia
+                          .map(
+                            (venta) => [
+                              _formatearFecha(venta.fecha),
+                              _dinero(venta.total),
+                              '',
+                            ],
+                          )
+                          .toList(),
+                    ),
+              pw.SizedBox(height: 14),
+              pw.Text(
+                'HISTORIAL DE VENTAS POR MESA',
+                style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+              ),
+              pw.SizedBox(height: 8),
+              reporte.historialPorMesa.isEmpty
+                  ? pw.Text('No hay ventas pagadas por mesa en el período.')
+                  : tablaPdf(
+                      ['Mesa', 'Pedidos', 'Ventas'],
+                      reporte.historialPorMesa
+                          .map(
+                            (mesa) => [
+                              mesa.mesaId,
+                              '${mesa.cantidadPedidos}',
+                              _dinero(mesa.totalVentas),
+                            ],
+                          )
+                          .toList(),
+                    ),
+              pw.SizedBox(height: 18),
+              pw.Center(
+                child: pw.Text(
+                  'Generado el ${Formatos.fechaHora(DateTime.now())}',
+                  style: const pw.TextStyle(
+                    color: PdfColors.grey700,
+                    fontSize: 9,
+                  ),
+                ),
+              ),
+            ];
+          },
+        ),
+      );
+
+      await Printing.layoutPdf(
+        name:
+            'Reporte-${_fechaInicio.year}-${_fechaInicio.month}-${_fechaInicio.day}',
+        onLayout: (_) => documento.save(),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('No se pudo imprimir el reporte: $e'),
+          backgroundColor: AppColors.danger,
+        ),
+      );
+    }
   }
 
   Widget _botonFecha(String titulo, DateTime fecha, VoidCallback onPressed) {
@@ -310,7 +553,7 @@ class _ReportesScreenState extends State<ReportesScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final columnas = constraints.maxWidth >= 850
-            ? 3
+            ? 4
             : constraints.maxWidth >= 550
             ? 2
             : 1;
@@ -337,6 +580,11 @@ class _ReportesScreenState extends State<ReportesScreen> {
               'Pedidos registrados',
               '${reporte.cantidadPedidos}',
               Icons.receipt_long,
+            ),
+            _tarjetaIndicador(
+              'Ticket promedio',
+              _dinero(reporte.ticketPromedio),
+              Icons.analytics_outlined,
             ),
           ],
         );

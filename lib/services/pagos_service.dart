@@ -38,6 +38,14 @@ class PagosService {
         });
   }
 
+  Future<Pago?> obtenerPagoPorId(String id) async {
+    final documento = await _db.collection(_coleccionPagos).doc(id).get();
+
+    if (!documento.exists) return null;
+
+    return Pago.fromMap(documento.id, documento.data()!);
+  }
+
   // Registrar un pago, actualizar el pedido y liberar la mesa.
   Future<String> registrarPago({
     required String pedidoId,
@@ -108,8 +116,8 @@ class PagosService {
       }
 
       // 4. Validar los montos.
-      final double total = pedido.total;
-      final double recibido = montoRecibido;
+      final double total = Calculos.redondearDosDecimales(pedido.total);
+      final double recibido = Calculos.redondearDosDecimales(montoRecibido);
 
       if (!total.isFinite || total <= 0) {
         throw Exception('El total del pedido no es válido.');

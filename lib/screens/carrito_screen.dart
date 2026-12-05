@@ -56,11 +56,13 @@ class _CarritoScreenState extends State<CarritoScreen> {
   }
 
   double get _descuento {
-    return double.tryParse(_descuentoController.text.replaceAll(',', '.')) ?? 0;
+    final valor =
+        double.tryParse(_descuentoController.text.replaceAll(',', '.')) ?? 0;
+    return Calculos.redondearDosDecimales(valor);
   }
 
   double get _total {
-    return _subtotal - _descuento;
+    return Calculos.calcularTotal(subtotal: _subtotal, descuento: _descuento);
   }
 
   int get _cantidadArticulos {

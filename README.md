@@ -67,6 +67,7 @@ El sistema utiliza Cloud Firestore y cuenta con seis colecciones principales:
 - Seguimiento de pedidos desde cocina.
 - Registro de pagos en efectivo, tarjeta y transferencia.
 - Cálculo de montos recibidos y cambio.
+- Visualización inmediata de la factura al registrar un pago, con opción de imprimir o guardar en PDF desde caja o historial.
 - Aplicación de descuentos en pedidos.
 - Liberación de mesas después del cobro.
 - Consulta de historial de pagos.

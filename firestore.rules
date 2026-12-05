@@ -4,33 +4,137 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     match /categorias/{documento} {
-      allow read, write: if request.time
+      allow read: if request.time
         < timestamp.date(2026, 12, 15);
+      allow write: if request.time
+        < timestamp.date(2026, 12, 15)
+        && (
+          request.method == 'delete'
+          || (
+            request.resource.data.nombre is string
+            && request.resource.data.nombre.size() > 0
+            && request.resource.data.descripcion is string
+            && request.resource.data.activo is bool
+          )
+        );
     }
 
     match /platillos/{documento} {
-      allow read, write: if request.time
+      allow read: if request.time
         < timestamp.date(2026, 12, 15);
+      allow write: if request.time
+        < timestamp.date(2026, 12, 15)
+        && (
+          request.method == 'delete'
+          || (
+            request.resource.data.nombre is string
+            && request.resource.data.nombre.size() > 0
+            && request.resource.data.descripcion is string
+            && request.resource.data.precio is number
+            && request.resource.data.precio > 0
+            && request.resource.data.categoriaId is string
+            && request.resource.data.categoriaId.size() > 0
+            && request.resource.data.disponible is bool
+            && request.resource.data.tiempoPreparacion is number
+            && request.resource.data.tiempoPreparacion > 0
+          )
+        );
     }
 
     match /mesas/{documento} {
-      allow read, write: if request.time
+      allow read: if request.time
         < timestamp.date(2026, 12, 15);
+      allow write: if request.time
+        < timestamp.date(2026, 12, 15)
+        && (
+          request.method == 'delete'
+          || (
+            request.resource.data.numero is number
+            && request.resource.data.numero > 0
+            && request.resource.data.capacidad is number
+            && request.resource.data.capacidad > 0
+            && request.resource.data.ubicacion is string
+            && request.resource.data.ubicacion.size() > 0
+            && request.resource.data.estado in ['disponible', 'ocupada', 'fuera_servicio']
+          )
+        );
     }
 
     match /pedidos/{documento} {
-      allow read, write: if request.time
+      allow read: if request.time
         < timestamp.date(2026, 12, 15);
+      allow write: if request.time
+        < timestamp.date(2026, 12, 15)
+        && (
+          request.method == 'delete'
+          || (
+            request.resource.data.mesaId is string
+            && request.resource.data.mesaId.size() > 0
+            && request.resource.data.numeroPedido is string
+            && request.resource.data.numeroPedido.size() > 0
+            && request.resource.data.cliente is string
+            && request.resource.data.cantidadPersonas is number
+            && request.resource.data.cantidadPersonas > 0
+            && request.resource.data.estado in ['pendiente', 'en_preparacion', 'listo', 'entregado', 'pagado', 'cancelado']
+            && request.resource.data.fechaCreacion is timestamp
+            && request.resource.data.subtotal is number
+            && request.resource.data.descuento is number
+            && request.resource.data.total is number
+            && request.resource.data.total >= 0
+            && request.resource.data.observaciones is string
+          )
+        );
     }
 
     match /detalle_pedidos/{documento} {
-      allow read, write: if request.time
+      allow read: if request.time
         < timestamp.date(2026, 12, 15);
+      allow write: if request.time
+        < timestamp.date(2026, 12, 15)
+        && (
+          request.method == 'delete'
+          || (
+            request.resource.data.pedidoId is string
+            && request.resource.data.pedidoId.size() > 0
+            && request.resource.data.platilloId is string
+            && request.resource.data.platilloId.size() > 0
+            && request.resource.data.nombrePlatillo is string
+            && request.resource.data.nombrePlatillo.size() > 0
+            && request.resource.data.cantidad is number
+            && request.resource.data.cantidad > 0
+            && request.resource.data.precioUnitario is number
+            && request.resource.data.precioUnitario > 0
+            && request.resource.data.subtotal is number
+            && request.resource.data.subtotal >= 0
+            && request.resource.data.observaciones is string
+          )
+        );
     }
 
     match /pagos/{documento} {
-      allow read, write: if request.time
+      allow read: if request.time
         < timestamp.date(2026, 12, 15);
+      allow write: if request.time
+        < timestamp.date(2026, 12, 15)
+        && (
+          request.method == 'delete'
+          || (
+            request.resource.data.pedidoId is string
+            && request.resource.data.pedidoId.size() > 0
+            && request.resource.data.fechaPago is timestamp
+            && request.resource.data.metodoPago in ['efectivo', 'tarjeta', 'transferencia']
+            && request.resource.data.montoTotal is number
+            && request.resource.data.montoTotal > 0
+            && request.resource.data.montoRecibido is number
+            && request.resource.data.montoRecibido >= request.resource.data.montoTotal
+            && request.resource.data.cambio is number
+            && request.resource.data.cambio >= 0
+            && (
+              request.resource.data.referencia is string
+              || request.resource.data.referencia == null
+            )
+          )
+        );
     }
   }
 }

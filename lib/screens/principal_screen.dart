@@ -14,6 +14,9 @@ import 'caja_screen.dart';
 import 'reportes_screen.dart';
 import 'carrito_menu_screen.dart';
 import 'seleccionar_pedido_screen.dart';
+import 'pedido_detalle_screen.dart';
+import '../models/pedido.dart';
+import '../models/platillo.dart';
 
 class PrincipalScreen extends StatefulWidget {
   const PrincipalScreen({super.key});
@@ -24,27 +27,98 @@ class PrincipalScreen extends StatefulWidget {
 
 class _PrincipalScreenState extends State<PrincipalScreen> {
   int paginaSeleccionada = 0;
+  Pedido? _pedidoEditando;
+  Pedido? _pedidoDetalle;
+  Platillo? _platilloEditando;
+  int _paginaRegresoPlatillo = 2;
+
+  void _seleccionarPagina(int indice) {
+    setState(() {
+      paginaSeleccionada = indice;
+      _pedidoEditando = null;
+      _pedidoDetalle = null;
+      _platilloEditando = null;
+
+      if (indice == 3) {
+        _paginaRegresoPlatillo = 2;
+      }
+    });
+  }
+
+  void _editarPedido(Pedido pedido) {
+    setState(() {
+      paginaSeleccionada = 7;
+      _pedidoEditando = pedido;
+      _pedidoDetalle = null;
+    });
+  }
+
+  void _mostrarDetallePedido(Pedido pedido) {
+    setState(() => _pedidoDetalle = pedido);
+  }
+
+  void _cerrarDetallePedido() {
+    setState(() => _pedidoDetalle = null);
+  }
+
+  void _editarPlatillo(Platillo platillo) {
+    setState(() {
+      _paginaRegresoPlatillo = 2;
+      _platilloEditando = platillo;
+      paginaSeleccionada = 3;
+    });
+  }
+
+  void _cerrarFormularioPlatillo() {
+    setState(() {
+      _platilloEditando = null;
+      paginaSeleccionada = _paginaRegresoPlatillo;
+    });
+  }
 
   Widget obtenerPagina() {
+    if (_pedidoDetalle != null) {
+      return PedidoDetalleScreen(
+        pedido: _pedidoDetalle!,
+        onVolver: _cerrarDetallePedido,
+      );
+    }
+
+    if (paginaSeleccionada == 7 && _pedidoEditando != null) {
+      return NuevoPedidoScreen(
+        pedidoEditar: _pedidoEditando,
+        onPedidoGuardado: () {
+          setState(() => _pedidoEditando = null);
+        },
+      );
+    }
+
     switch (paginaSeleccionada) {
       case 0:
-        return const DashboardScreen();
+        return DashboardScreen(onNavigate: _seleccionarPagina);
       case 1:
         return const CategoriasScreen();
       case 2:
-        return const PlatillosScreen();
+        return PlatillosScreen(onEditarPlatillo: _editarPlatillo);
       case 3:
-        return const PlatilloFormScreen();
+        return PlatilloFormScreen(
+          platillo: _platilloEditando,
+          onGuardado: _cerrarFormularioPlatillo,
+          onCancelar: _cerrarFormularioPlatillo,
+        );
       case 4:
         return const MesasScreen();
       case 5:
         return const NuevoPedidoScreen();
       case 6:
-        return const CarritoMenuScreen();
+        return CarritoMenuScreen(onNuevoPedido: () => _seleccionarPagina(5));
       case 7:
-        return const PedidosScreen();
+        return PedidosScreen(
+          onEditarPedido: _editarPedido,
+          onVerDetalle: _mostrarDetallePedido,
+        );
       case 8:
-        return SeleccionarPedidoScreen();
+        return SeleccionarPedidoScreen(onVerDetalle: _mostrarDetallePedido);
       case 9:
         return const CocinaScreen();
       case 10:
@@ -52,11 +126,15 @@ class _PrincipalScreenState extends State<PrincipalScreen> {
       case 11:
         return const ReportesScreen();
       default:
-        return const DashboardScreen();
+        return DashboardScreen(onNavigate: _seleccionarPagina);
     }
   }
 
   String obtenerTitulo() {
+    if (_pedidoDetalle != null) return 'Detalle del pedido';
+    if (_pedidoEditando != null) return 'Editar pedido';
+    if (_platilloEditando != null) return 'Editar platillo';
+
     return MenuLateral.opciones[paginaSeleccionada]['titulo'] as String;
   }
 
@@ -67,11 +145,7 @@ class _PrincipalScreenState extends State<PrincipalScreen> {
         children: [
           MenuLateral(
             paginaSeleccionada: paginaSeleccionada,
-            onSeleccionar: (indice) {
-              setState(() {
-                paginaSeleccionada = indice;
-              });
-            },
+            onSeleccionar: _seleccionarPagina,
           ),
           Expanded(
             child: Column(
@@ -115,7 +189,9 @@ class _PrincipalScreenState extends State<PrincipalScreen> {
                   child: AnimatedSwitcher(
                     duration: const Duration(milliseconds: 250),
                     child: KeyedSubtree(
-                      key: ValueKey(paginaSeleccionada),
+                      key: ValueKey(
+                        '$paginaSeleccionada:${_pedidoDetalle?.id ?? _pedidoEditando?.id ?? _platilloEditando?.id ?? ''}',
+                      ),
                       child: obtenerPagina(),
                     ),
                   ),

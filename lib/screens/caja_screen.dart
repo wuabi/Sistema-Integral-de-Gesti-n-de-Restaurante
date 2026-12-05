@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
 
+import '../models/detalle_pedido.dart';
 import '../models/pedido.dart';
 import '../models/pago.dart';
+import '../services/detalle_pedidos_service.dart';
 import '../services/pedidos_service.dart';
 import '../services/pagos_service.dart';
 import '../utils/app_colors.dart';
@@ -20,6 +25,7 @@ class CajaScreen extends StatefulWidget {
 class _CajaScreenState extends State<CajaScreen> {
   final PedidosService _pedidosService = PedidosService();
   final PagosService _pagosService = PagosService();
+  final DetallePedidosService _detallesService = DetallePedidosService();
 
   String _dinero(double cantidad) {
     return Formatos.moneda(cantidad);
@@ -34,7 +40,7 @@ class _CajaScreenState extends State<CajaScreen> {
     bool guardando = false;
     final referenciaController = TextEditingController();
 
-    final resultado = await showDialog<bool>(
+    final resultado = await showDialog<String>(
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) {
@@ -286,7 +292,7 @@ class _CajaScreenState extends State<CajaScreen> {
                 TextButton(
                   onPressed: guardando
                       ? null
-                      : () => Navigator.pop(dialogContext, false),
+                      : () => Navigator.pop(dialogContext),
                   child: const Text(
                     'Cancelar',
                     style: TextStyle(color: AppColors.textSecondary),
@@ -331,7 +337,7 @@ class _CajaScreenState extends State<CajaScreen> {
                           });
 
                           try {
-                            await _pagosService.registrarPago(
+                            final idPago = await _pagosService.registrarPago(
                               pedidoId: pedido.id,
                               metodoPago: metodoSeleccionado,
                               montoRecibido: montoValido,
@@ -341,7 +347,7 @@ class _CajaScreenState extends State<CajaScreen> {
                             );
 
                             if (dialogContext.mounted) {
-                              Navigator.pop(dialogContext, true);
+                              Navigator.pop(dialogContext, idPago);
                             }
                           } catch (e) {
                             actualizarDialogo(() {
@@ -387,12 +393,29 @@ class _CajaScreenState extends State<CajaScreen> {
     );
 
     controller.dispose();
+    referenciaController.dispose();
 
-    if (resultado == true && mounted) {
+    if (resultado == null || !mounted) return;
+
+    try {
+      final pago = await _pagosService.obtenerPagoPorId(resultado);
+      if (pago == null) {
+        throw StateError('No se encontró el pago que acaba de registrarse.');
+      }
+
+      final detalles = await _detallesService.obtenerDetallesUnaVez(pedido.id);
+      if (!mounted) return;
+
+      await _mostrarComprobante(pago, pedido, detalles);
+    } catch (e) {
+      if (!mounted) return;
+
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('El pago se registró correctamente.'),
-          backgroundColor: AppColors.success,
+        SnackBar(
+          content: Text(
+            'El pago se registró, pero no se pudo abrir la factura: $e',
+          ),
+          backgroundColor: AppColors.danger,
         ),
       );
     }
@@ -400,100 +423,903 @@ class _CajaScreenState extends State<CajaScreen> {
 
   Future<void> _mostrarHistorialPagos() async {
     final pagos = _pagosService.obtenerPagos();
+    final tamano = MediaQuery.sizeOf(context);
 
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Historial de pagos'),
+        backgroundColor: AppColors.charcoal800,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: AppColors.border),
+        ),
+        titlePadding: const EdgeInsets.fromLTRB(24, 22, 24, 14),
+        contentPadding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+        actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        title: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: AppColors.charcoal700,
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: const Icon(Icons.receipt_long, color: AppColors.gold400),
+            ),
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Historial de pagos',
+                    style: TextStyle(
+                      color: AppColors.gold300,
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  SizedBox(height: 3),
+                  Text(
+                    'Selecciona un pago para ver su comprobante.',
+                    style: TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.normal,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
         content: SizedBox(
-          width: 480,
-          height: 360,
+          width: (tamano.width - 48).clamp(0, 560).toDouble(),
+          height: (tamano.height - 240).clamp(220, 420).toDouble(),
           child: StreamBuilder<List<Pago>>(
             stream: pagos,
             builder: (context, snapshot) {
               if (snapshot.hasError) {
                 return const Center(
-                  child: Text('No se pudo cargar el historial de pagos.'),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.error_outline, color: AppColors.danger),
+                      SizedBox(height: 8),
+                      Text(
+                        'No se pudo cargar el historial de pagos.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: AppColors.textSecondary),
+                      ),
+                    ],
+                  ),
                 );
               }
 
               if (snapshot.connectionState == ConnectionState.waiting) {
-                return const Center(child: CircularProgressIndicator());
+                return const Center(
+                  child: CircularProgressIndicator(color: AppColors.gold400),
+                );
               }
 
               final historial = snapshot.data ?? <Pago>[];
               if (historial.isEmpty) {
                 return const Center(
-                  child: Text('Todavía no hay pagos registrados.'),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.receipt_long,
+                        color: AppColors.textSecondary,
+                        size: 36,
+                      ),
+                      SizedBox(height: 10),
+                      Text(
+                        'Todavía no hay pagos registrados.',
+                        style: TextStyle(color: AppColors.textSecondary),
+                      ),
+                    ],
+                  ),
                 );
               }
 
-              return ListView.builder(
+              return ListView.separated(
+                padding: const EdgeInsets.only(bottom: 4),
                 itemCount: historial.length,
+                separatorBuilder: (context, index) =>
+                    const SizedBox(height: 10),
                 itemBuilder: (context, index) {
                   final pago = historial[index];
-
-                  return ListTile(
-                    title: Text(
-                      '${_dinero(pago.montoTotal)} · '
-                      '${Formatos.metodoPago(pago.metodoPago)}',
-                    ),
-                    subtitle: Text(
-                      '${Formatos.fechaHora(pago.fechaPago)}\n'
-                      'Pedido ${pago.pedidoId}',
-                    ),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => _mostrarComprobante(pago),
-                  );
+                  return _tarjetaPagoHistorial(pago);
                 },
               );
             },
           ),
         ),
         actions: [
-          TextButton(
+          TextButton.icon(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cerrar'),
+            icon: const Icon(Icons.close, size: 18),
+            label: const Text('Cerrar'),
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.gold400,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            ),
           ),
         ],
       ),
     );
   }
 
-  Future<void> _mostrarComprobante(Pago pago) async {
+  Widget _tarjetaPagoHistorial(Pago pago) {
+    final borde = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(14),
+      side: const BorderSide(color: AppColors.border),
+    );
+
+    return Material(
+      color: AppColors.charcoal700,
+      shape: borde,
+      child: InkWell(
+        onTap: () => _mostrarComprobanteDesdeHistorial(pago),
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: AppColors.charcoal600,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.payments_outlined,
+                  color: AppColors.gold400,
+                  size: 21,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          _dinero(pago.montoTotal),
+                          style: const TextStyle(
+                            color: AppColors.gold300,
+                            fontSize: 17,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.charcoal800,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            Formatos.metodoPago(pago.metodoPago),
+                            style: const TextStyle(
+                              color: AppColors.textSecondary,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.schedule,
+                          color: AppColors.textSecondary,
+                          size: 14,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            Formatos.fechaHora(pago.fechaPago),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: AppColors.textSecondary,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.receipt_outlined,
+                          color: AppColors.textSecondary,
+                          size: 14,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            'Pedido ${pago.pedidoId}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: AppColors.textSecondary,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Icon(
+                Icons.arrow_forward_ios,
+                color: AppColors.gold500,
+                size: 15,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _mostrarComprobanteDesdeHistorial(Pago pago) async {
+    try {
+      final pedido = await _pedidosService.obtenerPedidoPorId(pago.pedidoId);
+      if (pedido == null) {
+        throw StateError('No se encontró el pedido asociado al pago.');
+      }
+
+      final detalles = await _detallesService.obtenerDetallesUnaVez(
+        pago.pedidoId,
+      );
+      if (!mounted) return;
+
+      await _mostrarComprobante(pago, pedido, detalles);
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('No se pudo cargar la factura: $e'),
+          backgroundColor: AppColors.danger,
+        ),
+      );
+    }
+  }
+
+  Future<void> _mostrarComprobante(
+    Pago pago,
+    Pedido pedido,
+    List<DetallePedido> detalles,
+  ) async {
     final referencia = pago.referencia?.trim();
+    final tamano = MediaQuery.sizeOf(context);
 
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Comprobante de pago'),
-        content: SingleChildScrollView(
-          child: SelectionArea(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Pago: ${pago.id}'),
-                Text('Pedido: ${pago.pedidoId}'),
-                Text('Fecha: ${Formatos.fechaHora(pago.fechaPago)}'),
-                Text('Método: ${Formatos.metodoPago(pago.metodoPago)}'),
-                const SizedBox(height: 12),
-                Text('Total: ${_dinero(pago.montoTotal)}'),
-                Text('Recibido: ${_dinero(pago.montoRecibido)}'),
-                Text('Cambio: ${_dinero(pago.cambio)}'),
-                if (referencia != null && referencia.isNotEmpty)
-                  Text('Referencia: $referencia'),
-              ],
+        backgroundColor: AppColors.charcoal800,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: AppColors.border),
+        ),
+        titlePadding: const EdgeInsets.fromLTRB(24, 22, 24, 16),
+        contentPadding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+        actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        title: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: AppColors.charcoal700,
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: const Icon(Icons.receipt_long, color: AppColors.gold400),
+            ),
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Factura de pago',
+                    style: TextStyle(
+                      color: AppColors.gold300,
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  SizedBox(height: 3),
+                  Text(
+                    'Comprobante de pago y consumo',
+                    style: TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.normal,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        content: SizedBox(
+          width: (tamano.width - 48).clamp(0, 500).toDouble(),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: (tamano.height * 0.62).clamp(260, 480).toDouble(),
+            ),
+            child: SingleChildScrollView(
+              child: SelectionArea(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(18),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [
+                            AppColors.charcoal700,
+                            AppColors.charcoal800,
+                          ],
+                        ),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'TOTAL COBRADO',
+                                  style: TextStyle(
+                                    color: AppColors.textSecondary,
+                                    fontSize: 11,
+                                    letterSpacing: 1.1,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  _dinero(pago.montoTotal),
+                                  style: const TextStyle(
+                                    color: AppColors.gold300,
+                                    fontSize: 28,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Container(
+                            width: 46,
+                            height: 46,
+                            decoration: BoxDecoration(
+                              color: AppColors.charcoal600,
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: const Icon(
+                              Icons.check_circle_outline,
+                              color: AppColors.gold400,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    const Text(
+                      'DATOS DE LA FACTURA',
+                      style: TextStyle(
+                        color: AppColors.gold400,
+                        fontSize: 11,
+                        letterSpacing: 1.1,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.charcoal900,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: Column(
+                        children: [
+                          _filaDetalleComprobante(
+                            'N.º de factura',
+                            pago.id,
+                            Icons.tag,
+                          ),
+                          _filaDetalleComprobante(
+                            'Pedido',
+                            pedido.numeroPedido,
+                            Icons.receipt_outlined,
+                          ),
+                          _filaDetalleComprobante(
+                            'Cliente',
+                            pedido.cliente,
+                            Icons.person_outline,
+                          ),
+                          _filaDetalleComprobante(
+                            'Mesa',
+                            pedido.mesaId,
+                            Icons.table_restaurant_outlined,
+                          ),
+                          _filaDetalleComprobante(
+                            'Personas',
+                            '${pedido.cantidadPersonas}',
+                            Icons.groups_outlined,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    const Text(
+                      'DETALLE DE CONSUMO',
+                      style: TextStyle(
+                        color: AppColors.gold400,
+                        fontSize: 11,
+                        letterSpacing: 1.1,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: AppColors.charcoal900,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: Column(
+                        children: detalles.isEmpty
+                            ? [
+                                const Text(
+                                  'Este pedido no tiene detalles de consumo.',
+                                  style: TextStyle(
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ]
+                            : detalles.map(_filaArticuloFactura).toList(),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    const Text(
+                      'RESUMEN',
+                      style: TextStyle(
+                        color: AppColors.gold400,
+                        fontSize: 11,
+                        letterSpacing: 1.1,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: AppColors.charcoal900,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: Column(
+                        children: [
+                          _filaImporteComprobante(
+                            'Subtotal',
+                            _dinero(pedido.subtotal),
+                          ),
+                          const SizedBox(height: 8),
+                          _filaImporteComprobante(
+                            'Descuento',
+                            _dinero(pedido.descuento),
+                          ),
+                          const Divider(color: AppColors.border, height: 22),
+                          _filaImporteComprobante(
+                            'Total',
+                            _dinero(pago.montoTotal),
+                            destacado: true,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    const Text(
+                      'DATOS DEL PAGO',
+                      style: TextStyle(
+                        color: AppColors.gold400,
+                        fontSize: 11,
+                        letterSpacing: 1.1,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.charcoal900,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: Column(
+                        children: [
+                          _filaDetalleComprobante(
+                            'Fecha y hora',
+                            Formatos.fechaHora(pago.fechaPago),
+                            Icons.schedule,
+                          ),
+                          _filaDetalleComprobante(
+                            'Método de pago',
+                            Formatos.metodoPago(pago.metodoPago),
+                            Icons.credit_card,
+                          ),
+                          if (referencia != null && referencia.isNotEmpty)
+                            _filaDetalleComprobante(
+                              'Referencia',
+                              referencia,
+                              Icons.confirmation_number_outlined,
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: AppColors.charcoal900,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: Column(
+                        children: [
+                          _filaImporteComprobante(
+                            'Recibido',
+                            _dinero(pago.montoRecibido),
+                          ),
+                          const SizedBox(height: 10),
+                          _filaImporteComprobante(
+                            'Cambio',
+                            _dinero(pago.cambio),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
         actions: [
-          TextButton(
+          ElevatedButton.icon(
+            onPressed: () => _imprimirComprobante(pago, pedido, detalles),
+            icon: const Icon(Icons.print_outlined, size: 18),
+            label: const Text('Imprimir / Guardar PDF'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.gold500,
+              foregroundColor: AppColors.charcoal950,
+            ),
+          ),
+          TextButton.icon(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cerrar'),
+            icon: const Icon(Icons.close, size: 18),
+            label: const Text('Cerrar'),
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.gold400,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            ),
           ),
         ],
       ),
+    );
+  }
+
+  Future<void> _imprimirComprobante(
+    Pago pago,
+    Pedido pedido,
+    List<DetallePedido> detalles,
+  ) async {
+    final documento = pw.Document();
+
+    documento.addPage(
+      pw.MultiPage(
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.all(36),
+        build: (context) {
+          final referencia = pago.referencia?.trim();
+
+          return [
+            pw.Center(
+              child: pw.Column(
+                children: [
+                  pw.Text(
+                    'BRASA & ORO',
+                    style: pw.TextStyle(
+                      fontSize: 22,
+                      fontWeight: pw.FontWeight.bold,
+                    ),
+                  ),
+                  pw.SizedBox(height: 4),
+                  pw.Text(
+                    'FACTURA / COMPROBANTE DE PAGO',
+                    style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+                  ),
+                ],
+              ),
+            ),
+            pw.SizedBox(height: 24),
+            pw.Divider(),
+            _filaComprobantePdf('N.º de factura', pago.id),
+            _filaComprobantePdf('Pedido', pedido.numeroPedido),
+            _filaComprobantePdf('Cliente', pedido.cliente),
+            _filaComprobantePdf('Mesa', pedido.mesaId),
+            _filaComprobantePdf('Personas', pedido.cantidadPersonas.toString()),
+            _filaComprobantePdf(
+              'Fecha y hora',
+              Formatos.fechaHora(pago.fechaPago),
+            ),
+            pw.Divider(),
+            pw.Text(
+              'DETALLE DE CONSUMO',
+              style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+            ),
+            pw.SizedBox(height: 8),
+            if (detalles.isEmpty)
+              pw.Text('Este pedido no tiene detalles de consumo.')
+            else
+              ...detalles.map(_filaArticuloComprobantePdf),
+            pw.Divider(),
+            _filaComprobantePdf('Subtotal', _dinero(pedido.subtotal)),
+            _filaComprobantePdf('Descuento', _dinero(pedido.descuento)),
+            _filaComprobantePdf('Total cobrado', _dinero(pago.montoTotal)),
+            pw.SizedBox(height: 16),
+            pw.Text(
+              'DATOS DEL PAGO',
+              style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+            ),
+            pw.SizedBox(height: 8),
+            _filaComprobantePdf(
+              'Método de pago',
+              Formatos.metodoPago(pago.metodoPago),
+            ),
+            if (referencia != null && referencia.isNotEmpty)
+              _filaComprobantePdf('Referencia', referencia),
+            _filaComprobantePdf('Monto recibido', _dinero(pago.montoRecibido)),
+            _filaComprobantePdf('Cambio', _dinero(pago.cambio)),
+            pw.SizedBox(height: 24),
+            pw.Center(child: pw.Text('Gracias por su visita')),
+          ];
+        },
+      ),
+    );
+
+    try {
+      await Printing.layoutPdf(
+        name: 'Factura-${pago.id}',
+        onLayout: (_) => documento.save(),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('No se pudo imprimir la factura: $e'),
+          backgroundColor: AppColors.danger,
+        ),
+      );
+    }
+  }
+
+  pw.Widget _filaArticuloComprobantePdf(DetallePedido detalle) {
+    return pw.Padding(
+      padding: const pw.EdgeInsets.symmetric(vertical: 7),
+      child: pw.Row(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.Expanded(
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Text(detalle.nombrePlatillo),
+                pw.Text(
+                  '${detalle.cantidad} x ${_dinero(detalle.precioUnitario)}',
+                  style: pw.TextStyle(color: PdfColors.grey700, fontSize: 10),
+                ),
+                if (detalle.observaciones.trim().isNotEmpty)
+                  pw.Text(
+                    'Nota: ${detalle.observaciones}',
+                    style: pw.TextStyle(color: PdfColors.grey700, fontSize: 9),
+                  ),
+              ],
+            ),
+          ),
+          pw.SizedBox(width: 16),
+          pw.Text(_dinero(detalle.subtotal)),
+        ],
+      ),
+    );
+  }
+
+  pw.Widget _filaComprobantePdf(String etiqueta, String valor) {
+    return pw.Padding(
+      padding: const pw.EdgeInsets.symmetric(vertical: 8),
+      child: pw.Row(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.Expanded(
+            flex: 2,
+            child: pw.Text(
+              etiqueta,
+              style: pw.TextStyle(color: PdfColors.grey700),
+            ),
+          ),
+          pw.SizedBox(width: 16),
+          pw.Expanded(
+            flex: 3,
+            child: pw.Text(valor, textAlign: pw.TextAlign.right),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _filaArticuloFactura(DetallePedido detalle) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 9),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  detalle.nombrePlatillo,
+                  style: const TextStyle(
+                    color: AppColors.white,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${detalle.cantidad} x ${_dinero(detalle.precioUnitario)}',
+                  style: const TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 12,
+                  ),
+                ),
+                if (detalle.observaciones.trim().isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    'Nota: ${detalle.observaciones}',
+                    style: const TextStyle(
+                      color: AppColors.gold300,
+                      fontSize: 11,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Text(
+            _dinero(detalle.subtotal),
+            style: const TextStyle(
+              color: AppColors.gold300,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _filaDetalleComprobante(String titulo, String valor, IconData icono) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 9),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+              color: AppColors.charcoal700,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icono, color: AppColors.gold400, size: 16),
+          ),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  titulo,
+                  style: const TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 11,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  valor,
+                  style: const TextStyle(
+                    color: AppColors.white,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _filaImporteComprobante(
+    String titulo,
+    String valor, {
+    bool destacado = false,
+  }) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          titulo,
+          style: TextStyle(
+            color: destacado ? AppColors.gold300 : AppColors.textSecondary,
+            fontSize: 13,
+            fontWeight: destacado ? FontWeight.bold : FontWeight.normal,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Flexible(
+          child: Text(
+            valor,
+            textAlign: TextAlign.end,
+            style: TextStyle(
+              color: destacado ? AppColors.gold300 : AppColors.white,
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -696,12 +1522,7 @@ class _CajaScreenState extends State<CajaScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _encabezado(),
-                  const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    onPressed: _mostrarHistorialPagos,
-                    icon: const Icon(Icons.receipt_long),
-                    label: const Text('Historial de pagos'),
-                  ),
+                  const SizedBox(height: 24),
                   _resumen(pedidosPorCobrar.length, totalPorCobrar),
                   const SizedBox(height: 28),
                   const Text(
@@ -757,31 +1578,55 @@ class _CajaScreenState extends State<CajaScreen> {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.border),
       ),
-      child: const Row(
+      child: Column(
         children: [
-          Icon(Icons.point_of_sale, color: AppColors.gold400, size: 38),
-          SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Caja y cobros',
-                  style: TextStyle(
-                    color: AppColors.gold300,
-                    fontSize: 23,
-                    fontWeight: FontWeight.bold,
-                  ),
+          const Row(
+            children: [
+              Icon(Icons.point_of_sale, color: AppColors.gold400, size: 38),
+              SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Caja y cobros',
+                      style: TextStyle(
+                        color: AppColors.gold300,
+                        fontSize: 23,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    SizedBox(height: 6),
+                    Text(
+                      'Registra los pagos y controla los cobros del restaurante.',
+                      style: TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
                 ),
-                SizedBox(height: 6),
-                Text(
-                  'Registra los pagos y controla los cobros del restaurante.',
-                  style: TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 13,
-                  ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Align(
+            alignment: Alignment.centerRight,
+            child: OutlinedButton.icon(
+              onPressed: _mostrarHistorialPagos,
+              icon: const Icon(Icons.receipt_long, size: 18),
+              label: const Text('Historial de pagos'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.gold400,
+                side: const BorderSide(color: AppColors.gold600),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
                 ),
-              ],
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
             ),
           ),
         ],
