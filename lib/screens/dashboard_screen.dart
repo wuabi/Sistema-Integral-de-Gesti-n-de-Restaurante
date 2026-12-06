@@ -13,30 +13,55 @@ class DashboardScreen extends StatelessWidget {
     required String titulo,
     required String descripcion,
     required IconData icono,
-    required String Function(
+    bool Function(Map<String, dynamic> datos)? incluir,
+    String Function(
       List<QueryDocumentSnapshot<Map<String, dynamic>>> documentos,
-    )
+    )?
     calcular,
   }) {
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: FirebaseFirestore.instance.collection(coleccion).snapshots(),
       builder: (context, snapshot) {
-        String valor = '...';
-
-        if (snapshot.hasData) {
-          valor = calcular(snapshot.data!.docs);
-        } else if (snapshot.hasError) {
-          valor = 'Error';
-        }
+        final docs = snapshot.data?.docs;
+        final registros = incluir == null
+            ? null
+            : docs?.where((doc) => incluir(doc.data())).toList();
+        final valor = snapshot.hasError
+            ? 'Error'
+            : docs == null
+            ? '...'
+            : calcular?.call(docs) ?? '${registros!.length}';
 
         return IndicadorCard(
           titulo: titulo,
           valor: valor,
           descripcion: descripcion,
           icono: icono,
+          registros: snapshot.hasError
+              ? null
+              : registros?.map((doc) => _nombreRegistro(coleccion, doc)).toList(),
         );
       },
     );
+  }
+
+  String _nombreRegistro(
+    String coleccion,
+    QueryDocumentSnapshot<Map<String, dynamic>> doc,
+  ) {
+    final datos = doc.data();
+    switch (coleccion) {
+      case 'mesas':
+        return 'Mesa ${datos['numero'] ?? doc.id}';
+      case 'pedidos':
+        final numero = datos['numeroPedido']?.toString().trim() ?? '';
+        final cliente = datos['cliente']?.toString().trim() ?? '';
+        final pedido = 'Pedido ${numero.isEmpty ? doc.id : numero}';
+        return cliente.isEmpty ? pedido : '$pedido · $cliente';
+      default:
+        final nombre = datos['nombre']?.toString().trim() ?? '';
+        return nombre.isEmpty ? doc.id : nombre;
+    }
   }
 
   Widget _platillosDisponiblesIndicador() {
@@ -55,17 +80,23 @@ class DashboardScreen extends StatelessWidget {
               .collection('platillos')
               .snapshots(),
           builder: (context, platillosSnapshot) {
-            final cantidad = platillosSnapshot.hasData
+            final platillos = platillosSnapshot.hasData && categoriasSnapshot.hasData
                 ? platillosSnapshot.data!.docs.where((doc) {
                     final datos = doc.data();
                     return datos['disponible'] == true &&
                         categoriasActivas.contains(datos['categoriaId']);
-                  }).length
-                : 0;
+                  }).toList()
+                : null;
+
+            final hayError = categoriasSnapshot.hasError ||
+                platillosSnapshot.hasError;
 
             return IndicadorCard(
               titulo: 'Platillos disponibles',
-              valor: platillosSnapshot.hasError ? 'Error' : '$cantidad',
+              valor: hayError ? 'Error' : platillos?.length.toString() ?? '...',
+              registros: hayError
+                  ? null
+                  : platillos?.map((doc) => _nombreRegistro('platillos', doc)).toList(),
               descripcion: 'Disponibles en categorías activas',
               icono: Icons.restaurant_menu,
             );
@@ -83,8 +114,7 @@ class DashboardScreen extends StatelessWidget {
         titulo: 'Categorías activas',
         descripcion: 'Categorías disponibles',
         icono: Icons.table_restaurant,
-        calcular: (docs) =>
-            '${docs.where((doc) => doc.data()['activo'] == true).length}',
+        incluir: (datos) => datos['activo'] == true,
       ),
 
       _indicadorDinamico(
@@ -92,8 +122,7 @@ class DashboardScreen extends StatelessWidget {
         titulo: 'Mesas disponibles',
         descripcion: 'Listas para recibir pedidos',
         icono: Icons.event_available,
-        calcular: (docs) =>
-            '${docs.where((doc) => doc.data()['estado'] == 'disponible').length}',
+        incluir: (datos) => datos['estado'] == 'disponible',
       ),
 
       _indicadorDinamico(
@@ -101,8 +130,7 @@ class DashboardScreen extends StatelessWidget {
         titulo: 'Mesas ocupadas',
         descripcion: 'Con pedido activo',
         icono: Icons.table_restaurant,
-        calcular: (docs) =>
-            '${docs.where((doc) => doc.data()['estado'] == 'ocupada').length}',
+        incluir: (datos) => datos['estado'] == 'ocupada',
       ),
 
       _indicadorDinamico(
@@ -110,11 +138,12 @@ class DashboardScreen extends StatelessWidget {
         titulo: 'Pedidos activos',
         descripcion: 'Pendientes, en preparación, listos o entregados',
         icono: Icons.receipt_long,
-        calcular: (docs) =>
-            '${docs.where((doc) {
-              final estado = doc.data()['estado'];
-              return ['pendiente', 'en_preparacion', 'listo', 'entregado'].contains(estado);
-            }).length}',
+        incluir: (datos) => const [
+          'pendiente',
+          'en_preparacion',
+          'listo',
+          'entregado',
+        ].contains(datos['estado']),
       ),
 
       _indicadorDinamico(
@@ -122,8 +151,7 @@ class DashboardScreen extends StatelessWidget {
         titulo: 'Pedidos pendientes',
         descripcion: 'A preparar',
         icono: Icons.pending_actions,
-        calcular: (docs) =>
-            '${docs.where((doc) => doc.data()['estado'] == 'pendiente').length}',
+        incluir: (datos) => datos['estado'] == 'pendiente',
       ),
 
       _indicadorDinamico(
@@ -131,8 +159,7 @@ class DashboardScreen extends StatelessWidget {
         titulo: 'En preparación',
         descripcion: 'Pedidos en cocina',
         icono: Icons.soup_kitchen,
-        calcular: (docs) =>
-            '${docs.where((doc) => doc.data()['estado'] == 'en_preparacion').length}',
+        incluir: (datos) => datos['estado'] == 'en_preparacion',
       ),
 
       _indicadorDinamico(
@@ -140,8 +167,7 @@ class DashboardScreen extends StatelessWidget {
         titulo: 'Pendientes de cobro',
         descripcion: 'Pedidos entregados',
         icono: Icons.request_quote,
-        calcular: (docs) =>
-            '${docs.where((doc) => doc.data()['estado'] == 'entregado').length}',
+        incluir: (datos) => datos['estado'] == 'entregado',
       ),
 
       _indicadorDinamico(
@@ -282,36 +308,6 @@ class DashboardScreen extends StatelessWidget {
                     letterSpacing: 2,
                   ),
                 ),
-                const SizedBox(height: 15),
-                const Text(
-                  'Administra las operaciones de tu restaurante desde un solo lugar. '
-                  'Controla mesas, pedidos, cocina y cobros de manera sencilla.',
-                  style: TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 13,
-                    height: 1.7,
-                  ),
-                ),
-                const SizedBox(height: 22),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 18,
-                    vertical: 11,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.gold500,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Text(
-                    'SISTEMA DE GESTIÓN RESTAURANTE',
-                    style: TextStyle(
-                      color: AppColors.charcoal950,
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 1,
-                    ),
-                  ),
-                ),
               ],
             ),
           ),
@@ -338,13 +334,17 @@ class DashboardScreen extends StatelessWidget {
                   ? 2
                   : 1;
 
+              final anchoTarjeta =
+                  (constraints.maxWidth - 15 * (columnas - 1)) / columnas;
+              final altoTarjeta = anchoTarjeta / (columnas == 1 ? 3.5 : 1.7);
+
               return GridView.count(
                 crossAxisCount: columnas,
                 crossAxisSpacing: 15,
                 mainAxisSpacing: 15,
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
-                childAspectRatio: columnas == 1 ? 3.5 : 1.7,
+                childAspectRatio: anchoTarjeta / (altoTarjeta < 135 ? 135 : altoTarjeta),
                 children: _indicadores(),
               );
             },
@@ -437,6 +437,7 @@ class IndicadorCard extends StatelessWidget {
   final String valor;
   final String descripcion;
   final IconData icono;
+  final List<String>? registros;
 
   const IndicadorCard({
     super.key,
@@ -444,10 +445,72 @@ class IndicadorCard extends StatelessWidget {
     required this.valor,
     required this.descripcion,
     required this.icono,
+    this.registros,
   });
+
+  void _mostrarRegistros(BuildContext context, List<String> elementos) {
+    showDialog<void>(
+      context: context,
+      builder: (context) => Dialog(
+        alignment: Alignment.centerRight,
+        insetPadding: const EdgeInsets.all(12),
+        backgroundColor: AppColors.charcoal800,
+        child: SizedBox(
+          width: 320,
+          height: 340,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        titulo,
+                        style: const TextStyle(
+                          color: AppColors.gold400,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Cerrar',
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(Icons.close, color: AppColors.gold400),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Expanded(
+                  child: elementos.isEmpty
+                      ? const Text(
+                          'No hay registros.',
+                          style: TextStyle(color: AppColors.textSecondary),
+                        )
+                      : ListView.builder(
+                          itemCount: elementos.length,
+                          itemBuilder: (context, index) => Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: Text(
+                              elementos[index],
+                              style: const TextStyle(color: AppColors.white),
+                            ),
+                          ),
+                        ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    final elementos = registros;
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -471,6 +534,18 @@ class IndicadorCard extends StatelessWidget {
                 ),
               ),
               Icon(icono, color: AppColors.gold400, size: 21),
+              if (elementos != null)
+                IconButton(
+                  tooltip: 'Ver detalle de $titulo',
+                  onPressed: () => _mostrarRegistros(context, elementos),
+                  constraints: const BoxConstraints.tightFor(width: 36, height: 32),
+                  padding: EdgeInsets.zero,
+                  icon: const Icon(
+                    Icons.visibility_outlined,
+                    color: AppColors.gold400,
+                    size: 19,
+                  ),
+                ),
             ],
           ),
           Text(

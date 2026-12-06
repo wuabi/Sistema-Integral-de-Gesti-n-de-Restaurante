@@ -28,6 +28,7 @@ class PlatillosService {
   // Registrar un nuevo platillo.
   Future<String> agregarPlatillo(Platillo platillo) async {
     await _validarPlatillo(platillo);
+    await _validarNombreUnico(platillo.nombre);
     final documento = _platillos.doc();
 
     await documento.set(platillo.toMap());
@@ -42,7 +43,29 @@ class PlatillosService {
     }
 
     await _validarPlatillo(platillo);
+    await _validarNombreUnico(platillo.nombre, idActual: platillo.id);
     await _platillos.doc(platillo.id).update(platillo.toMap());
+  }
+
+  String _normalizarNombre(String nombre) {
+    return nombre.trim().replaceAll(RegExp(r'\s+'), ' ').toLowerCase();
+  }
+
+  Future<void> _validarNombreUnico(String nombre, {String? idActual}) async {
+    final nombreNormalizado = _normalizarNombre(nombre);
+    final resultado = await _platillos.get(
+      const GetOptions(source: Source.server),
+    );
+    final existe = resultado.docs.any((doc) {
+      final nombreGuardado = doc.data()['nombre'];
+      return doc.id != idActual &&
+          nombreGuardado is String &&
+          _normalizarNombre(nombreGuardado) == nombreNormalizado;
+    });
+
+    if (existe) {
+      throw Exception('Ya existe un platillo con ese nombre.');
+    }
   }
 
   Future<void> _validarPlatillo(Platillo platillo) async {
