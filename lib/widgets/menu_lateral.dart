@@ -19,7 +19,7 @@ class MenuLateral extends StatelessWidget {
     {'titulo': 'Formulario de platillos', 'icono': Icons.edit_note},
     {'titulo': 'Mesas', 'icono': Icons.table_restaurant_outlined},
     {'titulo': 'Nuevo pedido', 'icono': Icons.add_shopping_cart},
-    {'titulo': 'Carrito', 'icono': Icons.shopping_cart_outlined},
+    {'titulo': 'Carrito y confirmación', 'icono': Icons.shopping_cart_outlined},
     {'titulo': 'Pedidos', 'icono': Icons.receipt_long_outlined},
     {'titulo': 'Detalle del pedido', 'icono': Icons.description_outlined},
     {'titulo': 'Cocina', 'icono': Icons.soup_kitchen_outlined},

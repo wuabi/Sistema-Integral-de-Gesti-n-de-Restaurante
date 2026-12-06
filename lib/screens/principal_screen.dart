@@ -12,7 +12,6 @@ import 'pedidos_screen.dart';
 import 'cocina_screen.dart';
 import 'caja_screen.dart';
 import 'reportes_screen.dart';
-import 'carrito_menu_screen.dart';
 import 'seleccionar_pedido_screen.dart';
 import 'pedido_detalle_screen.dart';
 import '../models/pedido.dart';
@@ -109,9 +108,12 @@ class _PrincipalScreenState extends State<PrincipalScreen> {
       case 4:
         return const MesasScreen();
       case 5:
-        return const NuevoPedidoScreen();
       case 6:
-        return CarritoMenuScreen(onNuevoPedido: () => _seleccionarPagina(5));
+        return NuevoPedidoScreen(
+          mostrarCarrito: paginaSeleccionada == 6,
+          onVerCarrito: () => _seleccionarPagina(6),
+          onVolverAlPedido: () => _seleccionarPagina(5),
+        );
       case 7:
         return PedidosScreen(
           onEditarPedido: _editarPedido,
@@ -190,7 +192,9 @@ class _PrincipalScreenState extends State<PrincipalScreen> {
                     duration: const Duration(milliseconds: 250),
                     child: KeyedSubtree(
                       key: ValueKey(
-                        '$paginaSeleccionada:${_pedidoDetalle?.id ?? _pedidoEditando?.id ?? _platilloEditando?.id ?? ''}',
+                        paginaSeleccionada == 5 || paginaSeleccionada == 6
+                            ? 'nuevo-pedido-y-carrito'
+                            : '$paginaSeleccionada:${_pedidoDetalle?.id ?? _pedidoEditando?.id ?? _platilloEditando?.id ?? ''}',
                       ),
                       child: obtenerPagina(),
                     ),

@@ -14,15 +14,22 @@ import '../models/categoria.dart';
 import '../services/categorias_service.dart';
 import '../models/pedido.dart';
 import '../services/detalle_pedidos_service.dart';
+import 'carrito_menu_screen.dart';
 
 class NuevoPedidoScreen extends StatefulWidget {
   final Pedido? pedidoEditar;
   final VoidCallback? onPedidoGuardado;
+  final bool mostrarCarrito;
+  final VoidCallback? onVerCarrito;
+  final VoidCallback? onVolverAlPedido;
 
   const NuevoPedidoScreen({
     super.key,
     this.pedidoEditar,
     this.onPedidoGuardado,
+    this.mostrarCarrito = false,
+    this.onVerCarrito,
+    this.onVolverAlPedido,
   });
 
   @override
@@ -32,8 +39,8 @@ class NuevoPedidoScreen extends StatefulWidget {
 class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
   final _formKey = GlobalKey<FormState>();
 
-  final _mesasServicio = MesasService();
-  final _platillosServicio = PlatillosService();
+  late final _mesasStream = MesasService().obtenerMesas();
+  late final _platillosStream = PlatillosService().obtenerPlatillos();
   final _categoriasServicio = CategoriasService();
   late final _categoriasStream = _categoriasServicio.obtenerCategorias();
   final _pedidosServicio = PedidosService();
@@ -47,11 +54,14 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
 
   String? _mesaId;
   String _busqueda = '';
+  String _categoriaSeleccionada = '';
 
   // Guarda el ID de cada platillo y su cantidad.
   final Map<String, int> _carrito = {};
 
-  bool get _esParaLlevar => widget.pedidoEditar?.esParaLlevar ?? false;
+  bool _pedidoNuevoParaLlevar = false;
+  bool get _esParaLlevar =>
+      widget.pedidoEditar?.esParaLlevar ?? _pedidoNuevoParaLlevar;
 
   bool _guardando = false;
   bool _cargandoEdicion = false;
@@ -187,7 +197,9 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
       await _pedidosServicio.cambiarPedidoParaLlevar(pedido.id);
       if (!mounted) return;
 
-      _mostrarMensaje('Pedido cambiado a para llevar. La mesa está disponible.');
+      _mostrarMensaje(
+        'Pedido cambiado a para llevar. La mesa está disponible.',
+      );
       widget.onPedidoGuardado?.call();
     } catch (e) {
       if (!mounted) return;
@@ -201,7 +213,7 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
     List<Platillo> platillos,
     List<Mesa> mesas,
   ) async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_guardando || _formKey.currentState?.validate() == false) return;
 
     if (!_esParaLlevar && _mesaId == null) {
       _mostrarMensaje('Selecciona una mesa.', error: true);
@@ -213,11 +225,9 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
       return;
     }
 
-    final mesasEncontradas = mesas.where((mesa) => mesa.id == _mesaId).toList();
-
-    final Mesa? mesaSeleccionada = mesasEncontradas.isEmpty
+    final mesaSeleccionada = _esParaLlevar
         ? null
-        : mesasEncontradas.first;
+        : mesas.where((mesa) => mesa.id == _mesaId).firstOrNull;
 
     if (!_esParaLlevar && mesaSeleccionada == null) {
       _mostrarMensaje(
@@ -238,10 +248,17 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
       return;
     }
     final cantidadPersonas = int.parse(_personasController.text.trim());
-    final descuento = Calculos.redondearDosDecimales(
-      double.tryParse(_descuentoController.text.trim().replaceAll(',', '.')) ??
-          0,
-    );
+    final textoDescuento = _descuentoController.text.trim();
+    final montoDescuento = textoDescuento.isEmpty
+        ? 0.0
+        : double.tryParse(textoDescuento.replaceAll(',', '.'));
+    if (montoDescuento == null ||
+        !montoDescuento.isFinite ||
+        montoDescuento < 0) {
+      _mostrarMensaje('Ingresa un descuento válido.', error: true);
+      return;
+    }
+    final descuento = Calculos.redondearDosDecimales(montoDescuento);
     final detalles = <DetallePedido>[];
 
     for (final entrada in _carrito.entries) {
@@ -296,7 +313,7 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
     try {
       if (widget.pedidoEditar == null) {
         await _pedidosServicio.crearPedido(
-          mesaId: _mesaId!,
+          mesaId: _esParaLlevar ? null : _mesaId!,
           cliente: _clienteController.text.trim(),
           cantidadPersonas: cantidadPersonas,
           detalles: detalles,
@@ -324,6 +341,7 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
       setState(() {
         _carrito.clear();
         _mesaId = null;
+        _pedidoNuevoParaLlevar = false;
         _clienteController.clear();
         _personasController.text = '2';
         _observacionesController.clear();
@@ -347,7 +365,7 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<List<Mesa>>(
-      stream: _mesasServicio.obtenerMesas(),
+      stream: _mesasStream,
       builder: (context, mesasSnapshot) {
         if (mesasSnapshot.hasError) {
           return _mensajeEstado(
@@ -365,7 +383,7 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
         final mesas = mesasSnapshot.data!;
 
         return StreamBuilder<List<Platillo>>(
-          stream: _platillosServicio.obtenerPlatillos(),
+          stream: _platillosStream,
           builder: (context, platillosSnapshot) {
             if (platillosSnapshot.hasError) {
               return _mensajeEstado(
@@ -398,25 +416,34 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
                   );
                 }
 
-                final categoriasActivas = categoriasSnapshot.data!
-                    .where((categoria) => categoria.activo)
-                    .map((categoria) => categoria.id)
-                    .toSet();
+                final categoriasActivas = {
+                  for (final categoria in categoriasSnapshot.data!)
+                    if (categoria.activo) categoria.id: categoria.nombre,
+                };
+                final categoriaSeleccionada =
+                    categoriasActivas.containsKey(_categoriaSeleccionada)
+                    ? _categoriaSeleccionada
+                    : '';
 
                 final platillosDisponibles = platillos
                     .where(
                       (p) =>
                           p.disponible &&
-                          categoriasActivas.contains(p.categoriaId),
+                          categoriasActivas.containsKey(p.categoriaId),
                     )
                     .toList();
 
-                final busqueda = _busqueda.toLowerCase();
+                final busqueda = _busqueda.trim().toLowerCase();
                 final disponibles = platillosDisponibles
                     .where(
                       (p) =>
-                          p.nombre.toLowerCase().contains(busqueda) ||
-                          p.descripcion.toLowerCase().contains(busqueda),
+                          (categoriaSeleccionada.isEmpty ||
+                              p.categoriaId == categoriaSeleccionada) &&
+                          (p.nombre.toLowerCase().contains(busqueda) ||
+                              p.descripcion.toLowerCase().contains(busqueda) ||
+                              categoriasActivas[p.categoriaId]!
+                                  .toLowerCase()
+                                  .contains(busqueda)),
                     )
                     .toList();
 
@@ -429,6 +456,8 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
                   platillosDisponibles,
                   disponibles,
                   seleccionados,
+                  categoriasActivas,
+                  categoriaSeleccionada,
                 );
               },
             );
@@ -443,6 +472,8 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
     List<Platillo> todosLosPlatillos,
     List<Platillo> disponibles,
     List<Platillo> seleccionados,
+    Map<String, String> categoriasActivas,
+    String categoriaSeleccionada,
   ) {
     final mesasDisponibles = mesas.where((mesa) {
       final disponible = mesa.estaDisponible && mesa.pedidoActualId == null;
@@ -461,7 +492,20 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
       );
     }
 
+    if (widget.mostrarCarrito) {
+      if (_carrito.isEmpty) {
+        return CarritoMenuScreen(onNuevoPedido: widget.onVolverAlPedido);
+      }
+
+      return SingleChildScrollView(
+        key: const ValueKey('carrito'),
+        padding: const EdgeInsets.all(24),
+        child: _seccionResumen(seleccionados, todosLosPlatillos, mesas),
+      );
+    }
+
     return SingleChildScrollView(
+      key: const ValueKey('pedido'),
       padding: const EdgeInsets.all(24),
       child: Form(
         key: _formKey,
@@ -472,9 +516,29 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
             const SizedBox(height: 24),
             _seccionDatos(mesasDisponibles),
             const SizedBox(height: 24),
-            _seccionPlatillos(disponibles),
+            _seccionPlatillos(
+              disponibles,
+              categoriasActivas,
+              categoriaSeleccionada,
+            ),
             const SizedBox(height: 24),
-            _seccionResumen(seleccionados, todosLosPlatillos, mesas),
+            if (widget.onVerCarrito == null)
+              _seccionResumen(seleccionados, todosLosPlatillos, mesas)
+            else
+              Align(
+                alignment: Alignment.centerRight,
+                child: ElevatedButton.icon(
+                  onPressed: _guardando || _carrito.isEmpty
+                      ? null
+                      : () {
+                          if (_formKey.currentState!.validate()) {
+                            widget.onVerCarrito!();
+                          }
+                        },
+                  icon: const Icon(Icons.shopping_cart_outlined),
+                  label: Text('Revisar carrito ($_cantidadArticulos)'),
+                ),
+              ),
           ],
         ),
       ),
@@ -511,13 +575,22 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
       icono: Icons.receipt_long,
       child: Column(
         children: [
-          if (_esParaLlevar)
+          if (pedido == null)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Para llevar'),
+              value: _pedidoNuevoParaLlevar,
+              onChanged: _guardando
+                  ? null
+                  : (valor) => setState(() => _pedidoNuevoParaLlevar = valor),
+            ),
+          if (pedido != null && _esParaLlevar)
             const ListTile(
               contentPadding: EdgeInsets.zero,
               leading: Icon(Icons.takeout_dining, color: AppColors.gold400),
               title: Text('Para llevar'),
-            )
-          else
+            ),
+          if (!_esParaLlevar)
             DropdownButtonFormField<String>(
               key: ValueKey(_mesaId),
               initialValue: mesasDisponibles.any((mesa) => mesa.id == _mesaId)
@@ -593,7 +666,7 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
                   .where((mesa) => mesa.id == _mesaId)
                   .firstOrNull;
 
-              if (mesaSeleccionada == null) {
+              if (_esParaLlevar || mesaSeleccionada == null) {
                 return Validaciones.validarCantidad(valor);
               }
 
@@ -617,7 +690,11 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
     );
   }
 
-  Widget _seccionPlatillos(List<Platillo> disponibles) {
+  Widget _seccionPlatillos(
+    List<Platillo> disponibles,
+    Map<String, String> categoriasActivas,
+    String categoriaSeleccionada,
+  ) {
     return _panel(
       titulo: 'Seleccionar platillos',
       icono: Icons.restaurant_menu,
@@ -626,7 +703,7 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
           TextField(
             controller: _busquedaController,
             style: const TextStyle(color: AppColors.white),
-            decoration: _decoracion('Buscar platillo...').copyWith(
+            decoration: _decoracion('Buscar platillo o categoría').copyWith(
               prefixIcon: const Icon(Icons.search, color: AppColors.gold400),
               suffixIcon: IconButton(
                 onPressed: () {
@@ -641,9 +718,34 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
             },
           ),
           const SizedBox(height: 16),
+          DropdownButtonFormField<String>(
+            key: ValueKey(categoriaSeleccionada),
+            initialValue: categoriaSeleccionada,
+            isExpanded: true,
+            dropdownColor: AppColors.charcoal800,
+            style: const TextStyle(color: AppColors.white),
+            decoration: _decoracion('Categoría').copyWith(
+              prefixIcon: const Icon(
+                Icons.category_outlined,
+                color: AppColors.gold400,
+              ),
+            ),
+            items: [
+              const DropdownMenuItem(value: '', child: Text('Todas')),
+              for (final categoria in categoriasActivas.entries)
+                DropdownMenuItem(
+                  value: categoria.key,
+                  child: Text(categoria.value, overflow: TextOverflow.ellipsis),
+                ),
+            ],
+            onChanged: (valor) {
+              setState(() => _categoriaSeleccionada = valor ?? '');
+            },
+          ),
+          const SizedBox(height: 16),
           if (disponibles.isEmpty)
             _mensajeEstado(
-              'No hay platillos disponibles para mostrar.',
+              'No hay platillos disponibles con estos filtros.',
               Icons.restaurant,
             )
           else
@@ -664,13 +766,17 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
                     crossAxisCount: columnas,
                     crossAxisSpacing: 12,
                     mainAxisSpacing: 12,
-                    mainAxisExtent: 142,
+                    mainAxisExtent: 164,
                   ),
                   itemBuilder: (context, index) {
                     final platillo = disponibles[index];
                     final cantidad = _carrito[platillo.id] ?? 0;
 
-                    return _tarjetaPlatillo(platillo, cantidad);
+                    return _tarjetaPlatillo(
+                      platillo,
+                      cantidad,
+                      categoriasActivas[platillo.categoriaId]!,
+                    );
                   },
                 );
               },
@@ -680,7 +786,7 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
     );
   }
 
-  Widget _tarjetaPlatillo(Platillo platillo, int cantidad) {
+  Widget _tarjetaPlatillo(Platillo platillo, int cantidad, String categoria) {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -701,6 +807,17 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
               color: AppColors.white,
               fontWeight: FontWeight.bold,
               fontSize: 14,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            categoria,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: AppColors.gold400,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
             ),
           ),
           const SizedBox(height: 5),
@@ -758,13 +875,37 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
     List<Mesa> mesas,
   ) {
     final subtotal = _calcularSubtotal(todosLosPlatillos);
+    final mesa = mesas.where((mesa) => mesa.id == _mesaId).firstOrNull;
 
     return _panel(
-      titulo: 'Resumen del pedido',
+      titulo: widget.mostrarCarrito
+          ? 'Carrito y confirmación'
+          : 'Resumen del pedido',
       icono: Icons.shopping_bag_outlined,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (widget.mostrarCarrito) ...[
+            Text(
+              _esParaLlevar
+                  ? 'Para llevar'
+                  : mesa == null
+                  ? 'Mesa sin seleccionar'
+                  : 'Mesa ${mesa.numero}',
+              style: const TextStyle(color: AppColors.gold400),
+            ),
+            Text(
+              _clienteController.text.trim().isEmpty
+                  ? 'Consumidor Final'
+                  : _clienteController.text.trim(),
+              style: const TextStyle(color: AppColors.textSecondary),
+            ),
+            TextButton.icon(
+              onPressed: _guardando ? null : widget.onVolverAlPedido,
+              icon: const Icon(Icons.arrow_back),
+              label: const Text('Volver al pedido'),
+            ),
+          ],
           if (seleccionados.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 18),
@@ -793,6 +934,26 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
                         style: const TextStyle(color: AppColors.white),
                       ),
                     ),
+                    if (widget.mostrarCarrito) ...[
+                      IconButton(
+                        tooltip: 'Quitar una unidad',
+                        onPressed: _guardando
+                            ? null
+                            : () => _quitarPlatillo(platillo),
+                        icon: const Icon(Icons.remove_circle_outline),
+                      ),
+                      IconButton(
+                        tooltip: 'Agregar una unidad',
+                        onPressed:
+                            _guardando ||
+                                !todosLosPlatillos.any(
+                                  (disponible) => disponible.id == platillo.id,
+                                )
+                            ? null
+                            : () => _agregarPlatillo(platillo),
+                        icon: const Icon(Icons.add_circle_outline),
+                      ),
+                    ],
                     Text(
                       Formatos.moneda(importe),
                       style: const TextStyle(
@@ -905,7 +1066,11 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
                     )
                   : const Icon(Icons.check_circle_outline),
               label: Text(
-                _guardando ? 'Registrando pedido...' : 'Confirmar pedido',
+                _guardando
+                    ? 'Guardando pedido...'
+                    : widget.pedidoEditar == null
+                    ? 'Confirmar pedido'
+                    : 'Guardar cambios',
               ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.gold500,

@@ -13,16 +13,16 @@ class PedidosService {
   final String _coleccionPlatillos = 'platillos';
   final String _coleccionDetalles = 'detalle_pedidos';
 
-  /// Registra un pedido, sus detalles y ocupa la mesa.
+  /// Registra un pedido, sus detalles y ocupa la mesa cuando se asigna una.
   Future<String> crearPedido({
-    required String mesaId,
+    required String? mesaId,
     required String cliente,
     required int cantidadPersonas,
     required List<DetallePedido> detalles,
     double descuento = 0,
     String observaciones = '',
   }) async {
-    if (mesaId.isEmpty) {
+    if (mesaId != null && mesaId.isEmpty) {
       throw Exception('Debes seleccionar una mesa.');
     }
 
@@ -44,7 +44,9 @@ class PedidosService {
     }
 
     final pedidoRef = _db.collection(_coleccionPedidos).doc();
-    final mesaRef = _db.collection(_coleccionMesas).doc(mesaId);
+    final mesaRef = mesaId == null
+        ? null
+        : _db.collection(_coleccionMesas).doc(mesaId);
 
     final detallesRefs = detalles.map((detalle) {
       return _db.collection(_coleccionDetalles).doc();
@@ -55,22 +57,24 @@ class PedidosService {
     }).toList();
 
     return _db.runTransaction<String>((transaccion) async {
-      final mesaSnapshot = await transaccion.get(mesaRef);
+      if (mesaRef != null) {
+        final mesaSnapshot = await transaccion.get(mesaRef);
 
-      if (!mesaSnapshot.exists) {
-        throw Exception('La mesa seleccionada no existe.');
-      }
+        if (!mesaSnapshot.exists) {
+          throw Exception('La mesa seleccionada no existe.');
+        }
 
-      final mesa = Mesa.fromMap(mesaSnapshot.id, mesaSnapshot.data()!);
+        final mesa = Mesa.fromMap(mesaSnapshot.id, mesaSnapshot.data()!);
 
-      if (!mesa.estaDisponible || mesa.pedidoActualId != null) {
-        throw Exception('La mesa seleccionada no está disponible.');
-      }
+        if (!mesa.estaDisponible || mesa.pedidoActualId != null) {
+          throw Exception('La mesa seleccionada no está disponible.');
+        }
 
-      if (cantidadPersonas > mesa.capacidad) {
-        throw Exception(
-          'La mesa tiene capacidad para ${mesa.capacidad} personas.',
-        );
+        if (cantidadPersonas > mesa.capacidad) {
+          throw Exception(
+            'La mesa tiene capacidad para ${mesa.capacidad} personas.',
+          );
+        }
       }
 
       final platillosSnapshots = <DocumentSnapshot<Map<String, dynamic>>>[];
@@ -155,7 +159,7 @@ class PedidosService {
       final pedido = Pedido(
         id: pedidoRef.id,
         numeroPedido: numeroPedido,
-        mesaId: mesaId,
+        mesaId: mesaId ?? '',
         cliente: cliente.trim().isEmpty ? 'Consumidor Final' : cliente.trim(),
         cantidadPersonas: cantidadPersonas,
         estado: 'pendiente',
@@ -172,10 +176,12 @@ class PedidosService {
         transaccion.set(detallesRefs[i], detallesFinales[i].toMap());
       }
 
-      transaccion.update(mesaRef, {
-        'estado': 'ocupada',
-        'pedidoActualId': pedidoRef.id,
-      });
+      if (mesaRef != null) {
+        transaccion.update(mesaRef, {
+          'estado': 'ocupada',
+          'pedidoActualId': pedidoRef.id,
+        });
+      }
 
       return pedidoRef.id;
     });

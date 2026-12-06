@@ -104,15 +104,9 @@ class PagosService {
       final mesaRef = pedido.esParaLlevar
           ? null
           : _db.collection(_coleccionMesas).doc(pedido.mesaId);
-      if (mesaRef != null) {
-        final mesaSnapshot = await transaccion.get(mesaRef);
-        if (!mesaSnapshot.exists) {
-          throw Exception('La mesa del pedido no existe.');
-        }
-        if (mesaSnapshot.data()!['pedidoActualId'] != pedidoId) {
-          throw Exception('La mesa ya no está asociada a este pedido.');
-        }
-      }
+      final mesaSnapshot = mesaRef == null
+          ? null
+          : await transaccion.get(mesaRef);
 
       // 4. Validar los montos.
       final double total = Calculos.redondearDosDecimales(pedido.total);
@@ -160,7 +154,9 @@ class PagosService {
         'fechaCierre': FieldValue.serverTimestamp(),
       });
 
-      if (mesaRef != null) {
+      // Un pedido entregado se puede cobrar aunque la mesa se haya reasignado.
+      if (mesaRef != null &&
+          mesaSnapshot?.data()?['pedidoActualId'] == pedidoId) {
         transaccion.update(mesaRef, {
           'estado': 'disponible',
           'pedidoActualId': null,

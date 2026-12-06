@@ -72,6 +72,10 @@ service cloud.firestore {
             && (
               request.resource.data.mesaId.size() > 0
               || (
+                request.method == 'create'
+                && request.resource.data.estado == 'pendiente'
+              )
+              || (
                 request.method == 'update'
                 && (
                   resource.data.mesaId == ''

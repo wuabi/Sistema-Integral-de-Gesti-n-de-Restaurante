@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../utils/app_colors.dart';
 
 class CarritoMenuScreen extends StatelessWidget {
-  final VoidCallback onNuevoPedido;
+  final VoidCallback? onNuevoPedido;
 
   const CarritoMenuScreen({super.key, required this.onNuevoPedido});
 
@@ -51,9 +51,8 @@ class CarritoMenuScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 15),
                 const Text(
-                  'Desde aquí puedes iniciar un pedido, '
-                  'seleccionar una mesa y agregar los platillos '
-                  'que deseas incluir en el carrito.',
+                  'Tu carrito está vacío. Selecciona platillos en Nuevo pedido '
+                  'para revisarlos aquí.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: AppColors.textSecondary,
@@ -67,7 +66,7 @@ class CarritoMenuScreen extends StatelessWidget {
                   child: ElevatedButton.icon(
                     onPressed: onNuevoPedido,
                     icon: const Icon(Icons.add_shopping_cart),
-                    label: const Text('Comenzar nuevo pedido'),
+                    label: const Text('Ir a Nuevo pedido'),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.gold500,
                       foregroundColor: AppColors.charcoal950,

@@ -423,6 +423,9 @@ class _CajaScreenState extends State<CajaScreen> {
 
   Future<void> _mostrarHistorialPagos() async {
     final pagos = _pagosService.obtenerPagos();
+    final pedidos = _pedidosService.obtenerPedidos();
+    String busqueda = '';
+    DateTime? fechaPago;
     final tamano = MediaQuery.sizeOf(context);
 
     await showDialog<void>(
@@ -478,62 +481,132 @@ class _CajaScreenState extends State<CajaScreen> {
         content: SizedBox(
           width: (tamano.width - 48).clamp(0, 560).toDouble(),
           height: (tamano.height - 240).clamp(220, 420).toDouble(),
-          child: StreamBuilder<List<Pago>>(
-            stream: pagos,
-            builder: (context, snapshot) {
-              if (snapshot.hasError) {
-                return const Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
+          child: StatefulBuilder(
+            builder: (context, actualizarFiltros) {
+              return Column(
+                children: [
+                  TextField(
+                    style: const TextStyle(color: AppColors.white),
+                    decoration: const InputDecoration(
+                      labelText: 'Buscar por nombre del cliente',
+                      prefixIcon: Icon(Icons.search, color: AppColors.gold400),
+                    ),
+                    onChanged: (valor) => actualizarFiltros(
+                      () => busqueda = valor.trim().toLowerCase(),
+                    ),
+                  ),
+                  Row(
                     children: [
-                      Icon(Icons.error_outline, color: AppColors.danger),
-                      SizedBox(height: 8),
-                      Text(
-                        'No se pudo cargar el historial de pagos.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: AppColors.textSecondary),
+                      TextButton.icon(
+                        onPressed: () async {
+                          final fecha = await showDatePicker(
+                            context: context,
+                            initialDate: fechaPago ?? DateTime.now(),
+                            firstDate: DateTime(2000),
+                            lastDate: DateTime(2100),
+                          );
+                          if (fecha == null || !context.mounted) return;
+
+                          actualizarFiltros(() => fechaPago = fecha);
+                        },
+                        icon: const Icon(Icons.calendar_today_outlined),
+                        label: Text(
+                          fechaPago == null
+                              ? 'Filtrar por fecha de pago'
+                              : Formatos.fecha(fechaPago!),
+                        ),
                       ),
+                      if (fechaPago != null)
+                        IconButton(
+                          tooltip: 'Quitar filtro de fecha',
+                          onPressed: () =>
+                              actualizarFiltros(() => fechaPago = null),
+                          icon: const Icon(Icons.close),
+                        ),
                     ],
                   ),
-                );
-              }
+                  Expanded(
+                    child: StreamBuilder<List<Pago>>(
+                      stream: pagos,
+                      builder: (context, pagosSnapshot) {
+                        if (pagosSnapshot.hasError) {
+                          return _mensajeHistorial(
+                            'No se pudo cargar el historial de pagos.',
+                          );
+                        }
+                        if (!pagosSnapshot.hasData) {
+                          return const Center(
+                            child: CircularProgressIndicator(
+                              color: AppColors.gold400,
+                            ),
+                          );
+                        }
 
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return const Center(
-                  child: CircularProgressIndicator(color: AppColors.gold400),
-                );
-              }
+                        final historial = pagosSnapshot.data!;
+                        if (historial.isEmpty) {
+                          return _mensajeHistorial(
+                            'Todavía no hay pagos registrados.',
+                          );
+                        }
 
-              final historial = snapshot.data ?? <Pago>[];
-              if (historial.isEmpty) {
-                return const Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.receipt_long,
-                        color: AppColors.textSecondary,
-                        size: 36,
-                      ),
-                      SizedBox(height: 10),
-                      Text(
-                        'Todavía no hay pagos registrados.',
-                        style: TextStyle(color: AppColors.textSecondary),
-                      ),
-                    ],
+                        return StreamBuilder<List<Pedido>>(
+                          stream: pedidos,
+                          builder: (context, pedidosSnapshot) {
+                            if (busqueda.isNotEmpty &&
+                                pedidosSnapshot.hasError) {
+                              return _mensajeHistorial(
+                                'No se pudieron cargar los nombres de los clientes.',
+                              );
+                            }
+                            if (busqueda.isNotEmpty &&
+                                !pedidosSnapshot.hasData) {
+                              return const Center(
+                                child: CircularProgressIndicator(
+                                  color: AppColors.gold400,
+                                ),
+                              );
+                            }
+
+                            final clientes = {
+                              for (final pedido
+                                  in pedidosSnapshot.data ?? <Pedido>[])
+                                pedido.id: pedido.cliente,
+                            };
+                            final filtrados = historial.where((pago) {
+                              final cliente = clientes[pago.pedidoId] ?? '';
+                              return cliente.toLowerCase().contains(busqueda) &&
+                                  (fechaPago == null ||
+                                      DateUtils.isSameDay(
+                                        pago.fechaPago,
+                                        fechaPago,
+                                      ));
+                            }).toList();
+
+                            if (filtrados.isEmpty) {
+                              return _mensajeHistorial(
+                                'No hay pagos que coincidan con los filtros.',
+                              );
+                            }
+
+                            return ListView.separated(
+                              padding: const EdgeInsets.only(bottom: 4),
+                              itemCount: filtrados.length,
+                              separatorBuilder: (context, index) =>
+                                  const SizedBox(height: 10),
+                              itemBuilder: (context, index) {
+                                final pago = filtrados[index];
+                                return _tarjetaPagoHistorial(
+                                  pago,
+                                  cliente: clientes[pago.pedidoId],
+                                );
+                              },
+                            );
+                          },
+                        );
+                      },
+                    ),
                   ),
-                );
-              }
-
-              return ListView.separated(
-                padding: const EdgeInsets.only(bottom: 4),
-                itemCount: historial.length,
-                separatorBuilder: (context, index) =>
-                    const SizedBox(height: 10),
-                itemBuilder: (context, index) {
-                  final pago = historial[index];
-                  return _tarjetaPagoHistorial(pago);
-                },
+                ],
               );
             },
           ),
@@ -553,7 +626,17 @@ class _CajaScreenState extends State<CajaScreen> {
     );
   }
 
-  Widget _tarjetaPagoHistorial(Pago pago) {
+  Widget _mensajeHistorial(String mensaje) {
+    return Center(
+      child: Text(
+        mensaje,
+        textAlign: TextAlign.center,
+        style: const TextStyle(color: AppColors.textSecondary),
+      ),
+    );
+  }
+
+  Widget _tarjetaPagoHistorial(Pago pago, {String? cliente}) {
     final borde = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(14),
       side: const BorderSide(color: AppColors.border),
@@ -619,6 +702,15 @@ class _CajaScreenState extends State<CajaScreen> {
                         ),
                       ],
                     ),
+                    if (cliente != null && cliente.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        cliente,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: AppColors.white),
+                      ),
+                    ],
                     const SizedBox(height: 8),
                     Row(
                       children: [
