@@ -100,19 +100,18 @@ class PagosService {
         throw Exception('Este pedido ya tiene un pago registrado.');
       }
 
-      // 3. Consultar la mesa.
-      final mesaRef = _db.collection(_coleccionMesas).doc(pedido.mesaId);
-
-      final mesaSnapshot = await transaccion.get(mesaRef);
-
-      if (!mesaSnapshot.exists) {
-        throw Exception('La mesa del pedido no existe.');
-      }
-
-      final datosMesa = mesaSnapshot.data()!;
-
-      if (datosMesa['pedidoActualId'] != pedidoId) {
-        throw Exception('La mesa ya no está asociada a este pedido.');
+      // 3. Consultar la mesa si el pedido tiene una asignada.
+      final mesaRef = pedido.esParaLlevar
+          ? null
+          : _db.collection(_coleccionMesas).doc(pedido.mesaId);
+      if (mesaRef != null) {
+        final mesaSnapshot = await transaccion.get(mesaRef);
+        if (!mesaSnapshot.exists) {
+          throw Exception('La mesa del pedido no existe.');
+        }
+        if (mesaSnapshot.data()!['pedidoActualId'] != pedidoId) {
+          throw Exception('La mesa ya no está asociada a este pedido.');
+        }
       }
 
       // 4. Validar los montos.
@@ -161,11 +160,12 @@ class PagosService {
         'fechaCierre': FieldValue.serverTimestamp(),
       });
 
-      // 7. Liberar la mesa.
-      transaccion.update(mesaRef, {
-        'estado': 'disponible',
-        'pedidoActualId': null,
-      });
+      if (mesaRef != null) {
+        transaccion.update(mesaRef, {
+          'estado': 'disponible',
+          'pedidoActualId': null,
+        });
+      }
 
       return pagoRef.id;
     });

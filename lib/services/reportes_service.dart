@@ -215,7 +215,8 @@ class ReportesService {
       final datos = pedidosPorId[pedidoId];
       if (datos == null) continue;
 
-      final mesaId = (datos['mesaId'] ?? 'Sin mesa').toString();
+      final idMesa = datos['mesaId']?.toString();
+      final mesaId = idMesa == '' ? 'Para llevar' : idMesa ?? 'Sin mesa';
 
       pedidosPorMesa[mesaId] = (pedidosPorMesa[mesaId] ?? 0) + 1;
 

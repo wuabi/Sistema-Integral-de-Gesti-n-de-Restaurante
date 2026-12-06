@@ -60,6 +60,10 @@ class Pedido {
     };
   }
 
+  bool get esParaLlevar => mesaId.isEmpty;
+
+  String get etiquetaMesa => esParaLlevar ? 'Para llevar' : mesaId;
+
   bool get estaCancelado => estado == 'cancelado';
 
   bool get estaPagado => estado == 'pagado';

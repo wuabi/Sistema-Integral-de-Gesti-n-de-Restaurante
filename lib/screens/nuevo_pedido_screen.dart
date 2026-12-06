@@ -51,6 +51,8 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
   // Guarda el ID de cada platillo y su cantidad.
   final Map<String, int> _carrito = {};
 
+  bool get _esParaLlevar => widget.pedidoEditar?.esParaLlevar ?? false;
+
   bool _guardando = false;
   bool _cargandoEdicion = false;
 
@@ -61,7 +63,7 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
     final pedido = widget.pedidoEditar;
 
     if (pedido != null) {
-      _mesaId = pedido.mesaId;
+      _mesaId = pedido.esParaLlevar ? null : pedido.mesaId;
       _clienteController.text = pedido.cliente;
       _personasController.text = pedido.cantidadPersonas.toString();
       _observacionesController.text = pedido.observaciones;
@@ -156,13 +158,52 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
     );
   }
 
+  Future<void> _cambiarParaLlevar(Pedido pedido) async {
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Cambiar a para llevar'),
+        content: const Text(
+          'Se liberará la mesa y se conservará el pedido guardado. '
+          'Los cambios sin guardar en el formulario se descartarán.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Volver'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Cambiar a para llevar'),
+          ),
+        ],
+      ),
+    );
+
+    if (!mounted || confirmar != true || _guardando) return;
+
+    setState(() => _guardando = true);
+    try {
+      await _pedidosServicio.cambiarPedidoParaLlevar(pedido.id);
+      if (!mounted) return;
+
+      _mostrarMensaje('Pedido cambiado a para llevar. La mesa está disponible.');
+      widget.onPedidoGuardado?.call();
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() => _guardando = false);
+      _mostrarMensaje('No se pudo cambiar el pedido: $e', error: true);
+    }
+  }
+
   Future<void> _confirmarPedido(
     List<Platillo> platillos,
     List<Mesa> mesas,
   ) async {
     if (!_formKey.currentState!.validate()) return;
 
-    if (_mesaId == null) {
+    if (!_esParaLlevar && _mesaId == null) {
       _mostrarMensaje('Selecciona una mesa.', error: true);
       return;
     }
@@ -178,7 +219,7 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
         ? null
         : mesasEncontradas.first;
 
-    if (mesaSeleccionada == null) {
+    if (!_esParaLlevar && mesaSeleccionada == null) {
       _mostrarMensaje(
         'La mesa seleccionada ya no está disponible.',
         error: true,
@@ -186,10 +227,12 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
       return;
     }
 
-    final errorPersonas = Validaciones.validarCantidadPersonas(
-      _personasController.text,
-      capacidadMesa: mesaSeleccionada.capacidad,
-    );
+    final errorPersonas = mesaSeleccionada == null
+        ? Validaciones.validarCantidad(_personasController.text)
+        : Validaciones.validarCantidadPersonas(
+            _personasController.text,
+            capacidadMesa: mesaSeleccionada.capacidad,
+          );
     if (errorPersonas != null) {
       _mostrarMensaje(errorPersonas, error: true);
       return;
@@ -462,38 +505,48 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
   }
 
   Widget _seccionDatos(List<Mesa> mesasDisponibles) {
+    final pedido = widget.pedidoEditar;
     return _panel(
       titulo: 'Información del pedido',
       icono: Icons.receipt_long,
       child: Column(
         children: [
-          DropdownButtonFormField<String>(
-            key: ValueKey(_mesaId),
-            initialValue: _mesaId,
-            dropdownColor: AppColors.charcoal800,
-            style: const TextStyle(color: AppColors.white),
-            decoration: _decoracion('Seleccionar mesa'),
-            items: mesasDisponibles.map((mesa) {
-              return DropdownMenuItem<String>(
-                value: mesa.id,
-                child: Text(
-                  'Mesa ${mesa.numero} · ${mesa.capacidad} personas · ${mesa.ubicacion}',
-                ),
-              );
-            }).toList(),
-            onChanged: _guardando
-                ? null
-                : (valor) {
-                    setState(() => _mesaId = valor);
-                  },
-            validator: (valor) {
-              if (valor == null) {
-                return 'Selecciona una mesa disponible.';
-              }
-              return null;
-            },
-          ),
-          if (mesasDisponibles.isEmpty)
+          if (_esParaLlevar)
+            const ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.takeout_dining, color: AppColors.gold400),
+              title: Text('Para llevar'),
+            )
+          else
+            DropdownButtonFormField<String>(
+              key: ValueKey(_mesaId),
+              initialValue: mesasDisponibles.any((mesa) => mesa.id == _mesaId)
+                  ? _mesaId
+                  : null,
+              dropdownColor: AppColors.charcoal800,
+              style: const TextStyle(color: AppColors.white),
+              decoration: _decoracion('Seleccionar mesa'),
+              items: mesasDisponibles.map((mesa) {
+                return DropdownMenuItem<String>(
+                  value: mesa.id,
+                  child: Text(
+                    'Mesa ${mesa.numero} · ${mesa.capacidad} personas · ${mesa.ubicacion}',
+                  ),
+                );
+              }).toList(),
+              onChanged: _guardando
+                  ? null
+                  : (valor) {
+                      setState(() => _mesaId = valor);
+                    },
+              validator: (valor) {
+                if (valor == null) {
+                  return 'Selecciona una mesa disponible.';
+                }
+                return null;
+              },
+            ),
+          if (!_esParaLlevar && mesasDisponibles.isEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Align(
@@ -502,6 +555,15 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
                   'No hay mesas disponibles en este momento.',
                   style: TextStyle(color: AppColors.warning),
                 ),
+              ),
+            ),
+          if (pedido != null && !pedido.esParaLlevar)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: _guardando ? null : () => _cambiarParaLlevar(pedido),
+                icon: const Icon(Icons.takeout_dining),
+                label: const Text('Cambiar a para llevar'),
               ),
             ),
           const SizedBox(height: 16),

@@ -869,7 +869,7 @@ class _CajaScreenState extends State<CajaScreen> {
                           ),
                           _filaDetalleComprobante(
                             'Mesa',
-                            pedido.mesaId,
+                            pedido.etiquetaMesa,
                             Icons.table_restaurant_outlined,
                           ),
                           _filaDetalleComprobante(
@@ -1085,7 +1085,7 @@ class _CajaScreenState extends State<CajaScreen> {
             _filaComprobantePdf('N.º de factura', pago.id),
             _filaComprobantePdf('Pedido', pedido.numeroPedido),
             _filaComprobantePdf('Cliente', pedido.cliente),
-            _filaComprobantePdf('Mesa', pedido.mesaId),
+            _filaComprobantePdf('Mesa', pedido.etiquetaMesa),
             _filaComprobantePdf('Personas', pedido.cantidadPersonas.toString()),
             _filaComprobantePdf(
               'Fecha y hora',
@@ -1379,7 +1379,7 @@ class _CajaScreenState extends State<CajaScreen> {
             pedido.cliente.isEmpty ? 'Sin nombre' : pedido.cliente,
           ),
           const SizedBox(height: 12),
-          _dato(Icons.table_restaurant, 'Mesa', pedido.mesaId),
+          _dato(Icons.table_restaurant, 'Mesa', pedido.etiquetaMesa),
           const SizedBox(height: 12),
           _dato(
             Icons.groups_outlined,

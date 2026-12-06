@@ -230,7 +230,7 @@ class _PedidoDetalleContenido extends StatelessWidget {
             pedido.cliente.isEmpty ? 'Sin nombre' : pedido.cliente,
             Icons.person_outline,
           ),
-          _dato('Mesa', pedido.mesaId, Icons.table_restaurant),
+          _dato('Mesa', pedido.etiquetaMesa, Icons.table_restaurant),
           _dato(
             'Personas',
             '${pedido.cantidadPersonas}',

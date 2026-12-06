@@ -69,7 +69,21 @@ service cloud.firestore {
           request.method == 'delete'
           || (
             request.resource.data.mesaId is string
-            && request.resource.data.mesaId.size() > 0
+            && (
+              request.resource.data.mesaId.size() > 0
+              || (
+                request.method == 'update'
+                && (
+                  resource.data.mesaId == ''
+                  || (
+                    resource.data.estado == 'pendiente'
+                    && request.resource.data.estado == 'pendiente'
+                    && getAfter(/databases/$(database)/documents/mesas/$(resource.data.mesaId)).data.estado == 'disponible'
+                    && getAfter(/databases/$(database)/documents/mesas/$(resource.data.mesaId)).data.pedidoActualId == null
+                  )
+                )
+              )
+            )
             && request.resource.data.numeroPedido is string
             && request.resource.data.numeroPedido.size() > 0
             && request.resource.data.cliente is string

@@ -181,6 +181,35 @@ class PedidosService {
     });
   }
 
+  Future<void> cambiarPedidoParaLlevar(String pedidoId) async {
+    final pedidoRef = _db.collection(_coleccionPedidos).doc(pedidoId);
+
+    await _db.runTransaction((transaccion) async {
+      final pedidoSnapshot = await transaccion.get(pedidoRef);
+      if (!pedidoSnapshot.exists) {
+        throw Exception('El pedido no existe.');
+      }
+
+      final pedido = Pedido.fromMap(pedidoSnapshot.id, pedidoSnapshot.data()!);
+      if (pedido.estado != 'pendiente') {
+        throw Exception('Solo se pueden modificar pedidos pendientes.');
+      }
+      if (pedido.esParaLlevar) return;
+
+      final mesaRef = _db.collection(_coleccionMesas).doc(pedido.mesaId);
+      final mesaSnapshot = await transaccion.get(mesaRef);
+      if (mesaSnapshot.data()?['pedidoActualId'] != pedidoId) {
+        throw Exception('La mesa ya no está asignada a este pedido.');
+      }
+
+      transaccion.update(pedidoRef, {'mesaId': ''});
+      transaccion.update(mesaRef, {
+        'estado': 'disponible',
+        'pedidoActualId': null,
+      });
+    });
+  }
+
   /// Modifica un pedido pendiente y sus detalles.
   Future<void> modificarPedido({
     required String pedidoId,
@@ -240,24 +269,26 @@ class PedidosService {
         throw Exception('Solo se pueden modificar pedidos pendientes.');
       }
 
-      // Lectura de la mesa.
-      final mesaRef = _db.collection(_coleccionMesas).doc(pedido.mesaId);
-      final mesaSnapshot = await transaccion.get(mesaRef);
+      if (!pedido.esParaLlevar) {
+        // Lectura de la mesa.
+        final mesaRef = _db.collection(_coleccionMesas).doc(pedido.mesaId);
+        final mesaSnapshot = await transaccion.get(mesaRef);
 
-      if (!mesaSnapshot.exists) {
-        throw Exception('La mesa del pedido no existe.');
-      }
+        if (!mesaSnapshot.exists) {
+          throw Exception('La mesa del pedido no existe.');
+        }
 
-      final mesa = Mesa.fromMap(mesaSnapshot.id, mesaSnapshot.data()!);
+        final mesa = Mesa.fromMap(mesaSnapshot.id, mesaSnapshot.data()!);
 
-      if (mesa.pedidoActualId != pedidoId) {
-        throw Exception('La mesa ya no está asignada a este pedido.');
-      }
+        if (mesa.pedidoActualId != pedidoId) {
+          throw Exception('La mesa ya no está asignada a este pedido.');
+        }
 
-      if (cantidadPersonas > mesa.capacidad) {
-        throw Exception(
-          'La mesa tiene capacidad para ${mesa.capacidad} personas.',
-        );
+        if (cantidadPersonas > mesa.capacidad) {
+          throw Exception(
+            'La mesa tiene capacidad para ${mesa.capacidad} personas.',
+          );
+        }
       }
 
       // Leer los detalles anteriores individualmente
@@ -476,7 +507,7 @@ class PedidosService {
       DocumentReference<Map<String, dynamic>>? mesaRef;
       DocumentSnapshot<Map<String, dynamic>>? mesaSnapshot;
 
-      if (nuevoEstado == 'cancelado') {
+      if (nuevoEstado == 'cancelado' && !pedido.esParaLlevar) {
         mesaRef = _db.collection(_coleccionMesas).doc(pedido.mesaId);
         mesaSnapshot = await transaccion.get(mesaRef);
       }

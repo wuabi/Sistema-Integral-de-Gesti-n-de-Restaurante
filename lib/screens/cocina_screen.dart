@@ -341,7 +341,7 @@ class _CocinaScreenState extends State<CocinaScreen> {
                 const SizedBox(width: 7),
                 Expanded(
                   child: Text(
-                    'Mesa: ${pedido.mesaId}',
+                    'Mesa: ${pedido.etiquetaMesa}',
                     style: const TextStyle(
                       color: AppColors.white,
                       fontSize: 13,

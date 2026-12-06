@@ -43,7 +43,7 @@ class _PedidosScreenState extends State<PedidosScreen> {
       final coincideBusqueda =
           pedido.numeroPedido.toLowerCase().contains(texto) ||
           pedido.cliente.toLowerCase().contains(texto) ||
-          pedido.mesaId.toLowerCase().contains(texto);
+          pedido.etiquetaMesa.toLowerCase().contains(texto);
 
       return coincideEstado && coincideBusqueda;
     }).toList();
@@ -589,7 +589,7 @@ class _PedidosScreenState extends State<PedidosScreen> {
             runSpacing: 10,
             children: [
               _datoIcono(Icons.person_outline, pedido.cliente),
-              _datoIcono(Icons.table_restaurant_outlined, pedido.mesaId),
+              _datoIcono(Icons.table_restaurant_outlined, pedido.etiquetaMesa),
               _datoIcono(
                 Icons.groups_outlined,
                 '${pedido.cantidadPersonas} personas',

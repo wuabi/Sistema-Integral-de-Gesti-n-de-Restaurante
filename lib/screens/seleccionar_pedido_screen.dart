@@ -144,7 +144,7 @@ class SeleccionarPedidoScreen extends StatelessWidget {
                                 ),
                                 const SizedBox(height: 5),
                                 Text(
-                                  'Mesa: ${pedido.mesaId}',
+                                  'Mesa: ${pedido.etiquetaMesa}',
                                   style: const TextStyle(
                                     color: AppColors.textSecondary,
                                   ),
