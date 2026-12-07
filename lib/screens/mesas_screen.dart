@@ -16,6 +16,18 @@ class _MesasScreenState extends State<MesasScreen> {
 
   String _filtro = 'todas';
 
+  int _capacidadMinima = 0;
+
+  final TextEditingController _busquedaController = TextEditingController();
+
+  late final Stream<List<Mesa>> _mesasStream = _servicio.obtenerMesas();
+
+  @override
+  void dispose() {
+    _busquedaController.dispose();
+    super.dispose();
+  }
+
   Future<void> _formularioMesa({Mesa? mesa}) async {
     String numero = mesa?.numero.toString() ?? '';
     String capacidad = mesa?.capacidad.toString() ?? '';
@@ -239,7 +251,7 @@ class _MesasScreenState extends State<MesasScreen> {
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<List<Mesa>>(
-      stream: _servicio.obtenerMesas(),
+      stream: _mesasStream,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return Center(
@@ -269,20 +281,23 @@ class _MesasScreenState extends State<MesasScreen> {
             .where((mesa) => mesa.estado == 'fuera_servicio')
             .length;
 
+        final busqueda = _busquedaController.text.trim().toLowerCase();
+
         final mesasFiltradas = mesas.where((mesa) {
-          if (_filtro == 'disponibles') {
-            return mesa.estado == 'disponible';
-          }
+          final coincideEstado =
+              _filtro == 'todas' ||
+              (_filtro == 'disponibles' && mesa.estado == 'disponible') ||
+              (_filtro == 'ocupadas' && mesa.estado == 'ocupada') ||
+              (_filtro == 'fuera_servicio' && mesa.estado == 'fuera_servicio');
 
-          if (_filtro == 'ocupadas') {
-            return mesa.estado == 'ocupada';
-          }
+          final coincideBusqueda =
+              'mesa ${mesa.numero}'.contains(busqueda) ||
+              mesa.ubicacion.toLowerCase().contains(busqueda);
 
-          if (_filtro == 'fuera_servicio') {
-            return mesa.estado == 'fuera_servicio';
-          }
+          final coincideCapacidad =
+              _capacidadMinima == 0 || mesa.capacidad >= _capacidadMinima;
 
-          return true;
+          return coincideEstado && coincideBusqueda && coincideCapacidad;
         }).toList();
 
         return SingleChildScrollView(
@@ -370,6 +385,7 @@ class _MesasScreenState extends State<MesasScreen> {
                   SizedBox(
                     width: 190,
                     child: DropdownButtonFormField<String>(
+                      key: ValueKey(_filtro),
                       initialValue: _filtro,
                       dropdownColor: AppColors.charcoal700,
                       decoration: const InputDecoration(
@@ -411,8 +427,54 @@ class _MesasScreenState extends State<MesasScreen> {
 
               const SizedBox(height: 18),
 
-              if (mesasFiltradas.isEmpty)
+              _filtrosAdicionales(),
+
+              const SizedBox(height: 16),
+
+              Text(
+                'Mostrando ${mesasFiltradas.length} de ${mesas.length} mesas',
+                style: const TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: 13,
+                ),
+              ),
+
+              const SizedBox(height: 18),
+
+              if (mesas.isEmpty)
                 _estadoVacio()
+              else if (mesasFiltradas.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.all(30),
+                  child: Center(
+                    child: Column(
+                      children: [
+                        Icon(
+                          Icons.search_off,
+                          color: AppColors.gold400,
+                          size: 45,
+                        ),
+                        SizedBox(height: 12),
+                        Text(
+                          'No se encontraron mesas',
+                          style: TextStyle(
+                            color: AppColors.white,
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        SizedBox(height: 8),
+                        Text(
+                          'Intenta cambiar la búsqueda o los filtros.',
+                          style: TextStyle(
+                            color: AppColors.textSecondary,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
               else
                 LayoutBuilder(
                   builder: (context, constraints) {
@@ -444,6 +506,79 @@ class _MesasScreenState extends State<MesasScreen> {
           ),
         );
       },
+    );
+  }
+
+  Widget _filtrosAdicionales() {
+    return Wrap(
+      spacing: 12,
+      runSpacing: 12,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        SizedBox(
+          width: 280,
+          child: TextField(
+            controller: _busquedaController,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              labelText: 'Buscar mesa',
+              hintText: 'Número o ubicación',
+              prefixIcon: const Icon(Icons.search, color: AppColors.gold400),
+              suffixIcon: _busquedaController.text.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Limpiar búsqueda',
+                      icon: const Icon(Icons.close),
+                      onPressed: () {
+                        setState(() {
+                          _busquedaController.clear();
+                        });
+                      },
+                    ),
+            ),
+          ),
+        ),
+
+        SizedBox(
+          width: 210,
+          child: DropdownButtonFormField<int>(
+            key: ValueKey(_capacidadMinima),
+            initialValue: _capacidadMinima,
+            dropdownColor: AppColors.charcoal700,
+            decoration: const InputDecoration(
+              labelText: 'Capacidad mínima',
+              prefixIcon: Icon(Icons.people_outline, color: AppColors.gold400),
+            ),
+            items: const [
+              DropdownMenuItem(value: 0, child: Text('Cualquier capacidad')),
+              DropdownMenuItem(value: 2, child: Text('2 o más personas')),
+              DropdownMenuItem(value: 4, child: Text('4 o más personas')),
+              DropdownMenuItem(value: 6, child: Text('6 o más personas')),
+              DropdownMenuItem(value: 8, child: Text('8 o más personas')),
+            ],
+            onChanged: (valor) {
+              setState(() {
+                _capacidadMinima = valor ?? 0;
+              });
+            },
+          ),
+        ),
+
+        TextButton.icon(
+          onPressed: () {
+            setState(() {
+              _busquedaController.clear();
+              _capacidadMinima = 0;
+              _filtro = 'todas';
+            });
+          },
+          icon: const Icon(Icons.filter_alt_off, color: AppColors.gold400),
+          label: const Text(
+            'Limpiar filtros',
+            style: TextStyle(color: AppColors.gold400),
+          ),
+        ),
+      ],
     );
   }
 

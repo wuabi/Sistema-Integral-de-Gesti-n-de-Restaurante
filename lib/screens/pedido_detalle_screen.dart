@@ -230,7 +230,11 @@ class _PedidoDetalleContenido extends StatelessWidget {
             pedido.cliente.isEmpty ? 'Sin nombre' : pedido.cliente,
             Icons.person_outline,
           ),
-          _dato('Mesa', pedido.etiquetaMesa, Icons.table_restaurant),
+          _dato(
+            pedido.esParaLlevar ? 'Tipo de pedido' : 'Mesa',
+            pedido.etiquetaMesa,
+            pedido.esParaLlevar ? Icons.takeout_dining : Icons.table_restaurant,
+          ),
           _dato(
             'Personas',
             '${pedido.cantidadPersonas}',
@@ -277,6 +281,16 @@ class _PedidoDetalleContenido extends StatelessWidget {
 
           final detalles = snapshot.data ?? [];
 
+          final totalUnidades = detalles.fold<int>(
+            0,
+            (total, detalle) => total + detalle.cantidad,
+          );
+
+          final platillosDiferentes = detalles
+              .map((detalle) => detalle.nombrePlatillo)
+              .toSet()
+              .length;
+
           if (detalles.isEmpty) {
             return const Text(
               'Este pedido no tiene platillos registrados.',
@@ -285,7 +299,36 @@ class _PedidoDetalleContenido extends StatelessWidget {
           }
 
           return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.charcoal900,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Wrap(
+                  spacing: 25,
+                  runSpacing: 12,
+                  children: [
+                    _dato(
+                      'Total de unidades',
+                      '$totalUnidades',
+                      Icons.shopping_basket_outlined,
+                    ),
+                    _dato(
+                      'Platillos diferentes',
+                      '$platillosDiferentes',
+                      Icons.restaurant_menu,
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 16),
+
               ...detalles.map((detalle) {
                 return _tarjetaPlatillo(detalle);
               }),
@@ -339,12 +382,34 @@ class _PedidoDetalleContenido extends StatelessWidget {
                   ),
                 ),
                 if (detalle.observaciones.trim().isNotEmpty) ...[
-                  const SizedBox(height: 6),
-                  Text(
-                    'Nota: ${detalle.observaciones}',
-                    style: const TextStyle(
-                      color: AppColors.gold300,
-                      fontSize: 12,
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: AppColors.warning.withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: AppColors.warning.withValues(alpha: 0.35),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.info_outline,
+                          color: AppColors.warning,
+                          size: 16,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Nota: ${detalle.observaciones}',
+                            style: const TextStyle(
+                              color: AppColors.gold300,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -421,9 +486,35 @@ class _PedidoDetalleContenido extends StatelessWidget {
     return _panel(
       titulo: 'Observaciones del pedido',
       icono: Icons.notes,
-      child: Text(
-        pedido.observaciones,
-        style: const TextStyle(color: AppColors.textSecondary, height: 1.5),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: AppColors.warning.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: AppColors.warning.withValues(alpha: 0.35)),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(
+              Icons.assignment_outlined,
+              color: AppColors.warning,
+              size: 22,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                pedido.observaciones,
+                style: const TextStyle(
+                  color: AppColors.white,
+                  height: 1.5,
+                  fontSize: 13,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

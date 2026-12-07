@@ -48,6 +48,10 @@ class _CajaScreenState extends State<CajaScreen> {
           builder: (context, actualizarDialogo) {
             final recibido = double.tryParse(controller.text) ?? 0;
 
+            final faltante = recibido < pedido.total
+                ? pedido.total - recibido
+                : 0.0;
+
             final cambio = metodoSeleccionado == 'efectivo'
                 ? Calculos.calcularCambio(
                     montoRecibido: recibido,
@@ -228,6 +232,85 @@ class _CajaScreenState extends State<CajaScreen> {
                         },
                       ),
 
+                      if (metodoSeleccionado == 'efectivo' && faltante > 0) ...[
+                        const SizedBox(height: 12),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: AppColors.danger.withValues(alpha: 0.10),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: AppColors.danger),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.warning_amber_rounded,
+                                color: AppColors.danger,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  'Monto faltante: ${_dinero(faltante)}',
+                                  style: const TextStyle(
+                                    color: AppColors.danger,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+
+                      if (metodoSeleccionado == 'efectivo') ...[
+                        const SizedBox(height: 14),
+                        const Text(
+                          'Efectivo rápido',
+                          style: TextStyle(
+                            color: AppColors.textSecondary,
+                            fontSize: 12,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            OutlinedButton(
+                              onPressed: guardando
+                                  ? null
+                                  : () {
+                                      actualizarDialogo(() {
+                                        controller.text = pedido.total
+                                            .toStringAsFixed(2);
+                                      });
+                                    },
+                              child: const Text('Exacto'),
+                            ),
+                            ...[100, 200, 500, 1000].map(
+                              (cantidad) => OutlinedButton(
+                                onPressed: guardando
+                                    ? null
+                                    : () {
+                                        actualizarDialogo(() {
+                                          controller.text = cantidad
+                                              .toStringAsFixed(2);
+                                        });
+                                      },
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: AppColors.gold400,
+                                  side: const BorderSide(
+                                    color: AppColors.border,
+                                  ),
+                                ),
+                                child: Text('L $cantidad'),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+
                       if (metodoSeleccionado == 'transferencia') ...[
                         const SizedBox(height: 16),
                         const Text(
@@ -312,9 +395,13 @@ class _CajaScreenState extends State<CajaScreen> {
                           );
 
                           if (errorMonto != null) {
-                            ScaffoldMessenger.of(
-                              dialogContext,
-                            ).showSnackBar(SnackBar(content: Text(errorMonto)));
+                            ScaffoldMessenger.of(dialogContext).showSnackBar(
+                              SnackBar(
+                                content: Text(errorMonto),
+                                backgroundColor: AppColors.danger,
+                                behavior: SnackBarBehavior.floating,
+                              ),
+                            );
                             return;
                           }
 
@@ -1471,7 +1558,11 @@ class _CajaScreenState extends State<CajaScreen> {
             pedido.cliente.isEmpty ? 'Sin nombre' : pedido.cliente,
           ),
           const SizedBox(height: 12),
-          _dato(Icons.table_restaurant, 'Mesa', pedido.etiquetaMesa),
+          _dato(
+            pedido.esParaLlevar ? Icons.takeout_dining : Icons.table_restaurant,
+            pedido.esParaLlevar ? 'Tipo de pedido' : 'Mesa',
+            pedido.etiquetaMesa,
+          ),
           const SizedBox(height: 12),
           _dato(
             Icons.groups_outlined,

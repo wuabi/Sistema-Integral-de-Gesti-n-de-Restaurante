@@ -40,6 +40,38 @@ class _ReportesScreenState extends State<ReportesScreen> {
     );
   }
 
+  void _seleccionarPeriodo(String periodo) {
+    final ahora = DateTime.now();
+
+    final hoy = DateTime(ahora.year, ahora.month, ahora.day);
+
+    setState(() {
+      switch (periodo) {
+        case 'Hoy':
+          _fechaInicio = hoy;
+          _fechaFin = hoy;
+          break;
+
+        case 'Ayer':
+          _fechaInicio = hoy.subtract(const Duration(days: 1));
+          _fechaFin = _fechaInicio;
+          break;
+
+        case 'Esta semana':
+          _fechaInicio = hoy.subtract(Duration(days: hoy.weekday - 1));
+          _fechaFin = hoy;
+          break;
+
+        case 'Este mes':
+          _fechaInicio = DateTime(hoy.year, hoy.month, 1);
+          _fechaFin = hoy;
+          break;
+      }
+
+      _cargarReporte();
+    });
+  }
+
   Future<void> _seleccionarFecha(bool esInicio) async {
     final fechaActual = esInicio ? _fechaInicio : _fechaFin;
 
@@ -224,6 +256,16 @@ class _ReportesScreenState extends State<ReportesScreen> {
           ),
           _botonFecha('Desde', _fechaInicio, () => _seleccionarFecha(true)),
           _botonFecha('Hasta', _fechaFin, () => _seleccionarFecha(false)),
+          ...['Hoy', 'Ayer', 'Esta semana', 'Este mes'].map(
+            (periodo) => OutlinedButton(
+              onPressed: () => _seleccionarPeriodo(periodo),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.gold400,
+                side: const BorderSide(color: AppColors.gold400),
+              ),
+              child: Text(periodo),
+            ),
+          ),
           ElevatedButton.icon(
             onPressed: () {
               setState(_cargarReporte);
@@ -715,14 +757,19 @@ class _ReportesScreenState extends State<ReportesScreen> {
       return _mensajeVacio('No hay pagos registrados durante este período.');
     }
 
-    final maximo = reporte.ventasPorMetodo
-        .map((venta) => venta.total)
-        .reduce((a, b) => a > b ? a : b);
+    final totalVentas = reporte.ventasPorMetodo.fold<double>(
+      0.0,
+      (total, venta) => total + venta.total,
+    );
 
     return _panel(
       child: Column(
         children: reporte.ventasPorMetodo.map((venta) {
-          final proporcion = maximo > 0 ? venta.total / maximo : 0.0;
+          final proporcion = totalVentas > 0
+              ? (venta.total / totalVentas).clamp(0.0, 1.0).toDouble()
+              : 0.0;
+
+          final porcentaje = proporcion * 100;
 
           return Padding(
             padding: const EdgeInsets.only(bottom: 20),
@@ -740,7 +787,7 @@ class _ReportesScreenState extends State<ReportesScreen> {
                       ),
                     ),
                     Text(
-                      _dinero(venta.total),
+                      '${_dinero(venta.total)} (${porcentaje.toStringAsFixed(1)}%)',
                       style: const TextStyle(
                         color: AppColors.gold300,
                         fontWeight: FontWeight.bold,

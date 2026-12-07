@@ -6,6 +6,8 @@ import '../services/pedidos_service.dart';
 import '../services/detalle_pedidos_service.dart';
 import '../utils/app_colors.dart';
 
+import 'dart:async';
+
 class CocinaScreen extends StatefulWidget {
   const CocinaScreen({super.key});
 
@@ -18,6 +20,38 @@ class _CocinaScreenState extends State<CocinaScreen> {
   final DetallePedidosService _detallesService = DetallePedidosService();
 
   final Set<String> _pedidosProcesando = {};
+
+  String _formatearTiempo(DateTime fecha) {
+    final diferencia = DateTime.now().difference(fecha);
+
+    final segundos = diferencia.inSeconds < 0 ? 0 : diferencia.inSeconds;
+
+    final horas = segundos ~/ 3600;
+    final minutos = (segundos ~/ 60) % 60;
+    final restantes = segundos % 60;
+
+    return '${horas.toString().padLeft(2, '0')}:'
+        '${minutos.toString().padLeft(2, '0')}:'
+        '${restantes.toString().padLeft(2, '0')}';
+  }
+
+  Color _colorTiempo(Pedido pedido) {
+    final minutos = DateTime.now().difference(pedido.fechaCreacion).inMinutes;
+
+    if (pedido.estado == 'listo') {
+      return AppColors.success;
+    }
+
+    if (minutos >= 20) {
+      return AppColors.danger;
+    }
+
+    if (minutos >= 10) {
+      return AppColors.warning;
+    }
+
+    return AppColors.success;
+  }
 
   Future<void> _cambiarEstado(Pedido pedido, String nuevoEstado) async {
     if (_pedidosProcesando.contains(pedido.id)) return;
@@ -88,6 +122,10 @@ class _CocinaScreenState extends State<CocinaScreen> {
             'listo',
           ].contains(pedido.estado);
         }).toList();
+
+        pedidosCocina.sort(
+          (a, b) => a.fechaCreacion.compareTo(b.fechaCreacion),
+        );
 
         final pendientes = pedidosCocina
             .where((p) => p.estado == 'pendiente')
@@ -297,6 +335,42 @@ class _CocinaScreenState extends State<CocinaScreen> {
     );
   }
 
+  Widget _cronometroPedido(Pedido pedido) {
+    return StreamBuilder<int>(
+      stream: Stream.periodic(
+        const Duration(seconds: 1),
+        (contador) => contador,
+      ),
+      builder: (context, snapshot) {
+        final color = _colorTiempo(pedido);
+
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.10),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: color.withValues(alpha: 0.35)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.timer_outlined, size: 16, color: color),
+              const SizedBox(width: 6),
+              Text(
+                _formatearTiempo(pedido.fechaCreacion),
+                style: TextStyle(
+                  color: color,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   Widget _tarjetaPedido(Pedido pedido) {
     final colorEstado = _colorEstado(pedido.estado);
     final procesando = _pedidosProcesando.contains(pedido.id);
@@ -324,7 +398,16 @@ class _CocinaScreenState extends State<CocinaScreen> {
                     ),
                   ),
                 ),
-                _etiquetaEstado(pedido.estado, colorEstado),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    _etiquetaEstado(pedido.estado, colorEstado),
+                    if (pedido.estado != 'listo') ...[
+                      const SizedBox(height: 6),
+                      _cronometroPedido(pedido),
+                    ],
+                  ],
+                ),
               ],
             ),
           ),
@@ -333,15 +416,19 @@ class _CocinaScreenState extends State<CocinaScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: Row(
               children: [
-                const Icon(
-                  Icons.table_restaurant,
+                Icon(
+                  pedido.esParaLlevar
+                      ? Icons.takeout_dining
+                      : Icons.table_restaurant,
                   color: AppColors.gold400,
                   size: 18,
                 ),
                 const SizedBox(width: 7),
                 Expanded(
                   child: Text(
-                    'Mesa: ${pedido.etiquetaMesa}',
+                    pedido.esParaLlevar
+                        ? 'Pedido para llevar'
+                        : 'Mesa: ${pedido.etiquetaMesa}',
                     style: const TextStyle(
                       color: AppColors.white,
                       fontSize: 13,

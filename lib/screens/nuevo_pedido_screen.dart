@@ -533,6 +533,11 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
                       : () {
                           if (_formKey.currentState!.validate()) {
                             widget.onVerCarrito!();
+                          } else {
+                            _mostrarMensaje(
+                              'Completa correctamente los datos del pedido.',
+                              error: true,
+                            );
                           }
                         },
                   icon: const Icon(Icons.shopping_cart_outlined),

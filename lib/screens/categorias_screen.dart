@@ -18,10 +18,18 @@ class _CategoriasScreenState extends State<CategoriasScreen> {
   final TextEditingController _descripcionController = TextEditingController();
   final TextEditingController _ordenController = TextEditingController();
 
+  final TextEditingController _busquedaController = TextEditingController();
+
+  late final Stream<List<Categoria>> _categoriasStream = _servicio
+      .obtenerCategorias();
+
+  String _filtroEstado = 'Todas';
+
   bool _guardando = false;
 
   @override
   void dispose() {
+    _busquedaController.dispose();
     _nombreController.dispose();
     _descripcionController.dispose();
     _ordenController.dispose();
@@ -283,7 +291,7 @@ class _CategoriasScreenState extends State<CategoriasScreen> {
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<List<Categoria>>(
-      stream: _servicio.obtenerCategorias(),
+      stream: _categoriasStream,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return Center(
@@ -305,6 +313,21 @@ class _CategoriasScreenState extends State<CategoriasScreen> {
         final activas = categorias
             .where((categoria) => categoria.activo)
             .length;
+
+        final busqueda = _busquedaController.text.trim().toLowerCase();
+
+        final filtradas = categorias.where((categoria) {
+          final coincideTexto =
+              categoria.nombre.toLowerCase().contains(busqueda) ||
+              categoria.descripcion.toLowerCase().contains(busqueda);
+
+          final coincideEstado =
+              _filtroEstado == 'Todas' ||
+              (_filtroEstado == 'Activas' && categoria.activo) ||
+              (_filtroEstado == 'Inactivas' && !categoria.activo);
+
+          return coincideTexto && coincideEstado;
+        }).toList();
 
         return SingleChildScrollView(
           padding: const EdgeInsets.all(28),
@@ -378,6 +401,77 @@ class _CategoriasScreenState extends State<CategoriasScreen> {
 
               const SizedBox(height: 30),
 
+              Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  SizedBox(
+                    width: 300,
+                    child: TextField(
+                      controller: _busquedaController,
+                      onChanged: (_) => setState(() {}),
+                      decoration: InputDecoration(
+                        labelText: 'Buscar categoría',
+                        hintText: 'Nombre o descripción',
+                        prefixIcon: const Icon(
+                          Icons.search,
+                          color: AppColors.gold400,
+                        ),
+                        suffixIcon: _busquedaController.text.isEmpty
+                            ? null
+                            : IconButton(
+                                tooltip: 'Limpiar búsqueda',
+                                icon: const Icon(Icons.close),
+                                onPressed: () {
+                                  setState(() {
+                                    _busquedaController.clear();
+                                  });
+                                },
+                              ),
+                      ),
+                    ),
+                  ),
+
+                  ...['Todas', 'Activas', 'Inactivas'].map(
+                    (estado) => ChoiceChip(
+                      label: Text(estado),
+                      selected: _filtroEstado == estado,
+                      selectedColor: AppColors.gold500,
+                      backgroundColor: AppColors.charcoal800,
+                      labelStyle: TextStyle(
+                        color: _filtroEstado == estado
+                            ? AppColors.charcoal950
+                            : AppColors.textSecondary,
+                      ),
+                      onSelected: (_) {
+                        setState(() {
+                          _filtroEstado = estado;
+                        });
+                      },
+                    ),
+                  ),
+
+                  TextButton.icon(
+                    onPressed: () {
+                      setState(() {
+                        _busquedaController.clear();
+                        _filtroEstado = 'Todas';
+                      });
+                    },
+                    icon: const Icon(
+                      Icons.filter_alt_off,
+                      color: AppColors.gold400,
+                    ),
+                    label: const Text(
+                      'Limpiar filtros',
+                      style: TextStyle(color: AppColors.gold400),
+                    ),
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 20),
               Row(
                 children: [
                   const Text(
@@ -391,7 +485,7 @@ class _CategoriasScreenState extends State<CategoriasScreen> {
                   ),
                   const Spacer(),
                   Text(
-                    '${categorias.length} registros',
+                    '${filtradas.length} de ${categorias.length} registros',
                     style: const TextStyle(
                       color: AppColors.textSecondary,
                       fontSize: 11,
@@ -404,6 +498,38 @@ class _CategoriasScreenState extends State<CategoriasScreen> {
 
               if (categorias.isEmpty)
                 _estadoVacio()
+              else if (filtradas.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.all(30),
+                  child: Center(
+                    child: Column(
+                      children: [
+                        Icon(
+                          Icons.search_off,
+                          color: AppColors.gold400,
+                          size: 45,
+                        ),
+                        SizedBox(height: 15),
+                        Text(
+                          'No se encontraron categorías',
+                          style: TextStyle(
+                            color: AppColors.white,
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        SizedBox(height: 8),
+                        Text(
+                          'Intenta cambiar la búsqueda o los filtros.',
+                          style: TextStyle(
+                            color: AppColors.textSecondary,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
               else
                 LayoutBuilder(
                   builder: (context, constraints) {
@@ -416,7 +542,7 @@ class _CategoriasScreenState extends State<CategoriasScreen> {
                     return GridView.builder(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
-                      itemCount: categorias.length,
+                      itemCount: filtradas.length,
                       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                         crossAxisCount: columnas,
                         crossAxisSpacing: 16,
@@ -424,7 +550,7 @@ class _CategoriasScreenState extends State<CategoriasScreen> {
                         mainAxisExtent: 205,
                       ),
                       itemBuilder: (context, index) {
-                        final categoria = categorias[index];
+                        final categoria = filtradas[index];
 
                         return _tarjetaCategoria(categoria);
                       },
