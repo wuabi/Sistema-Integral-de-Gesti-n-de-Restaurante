@@ -39,7 +39,9 @@ class DashboardScreen extends StatelessWidget {
           icono: icono,
           registros: snapshot.hasError
               ? null
-              : registros?.map((doc) => _nombreRegistro(coleccion, doc)).toList(),
+              : registros
+                    ?.map((doc) => _nombreRegistro(coleccion, doc))
+                    .toList(),
         );
       },
     );
@@ -80,7 +82,8 @@ class DashboardScreen extends StatelessWidget {
               .collection('platillos')
               .snapshots(),
           builder: (context, platillosSnapshot) {
-            final platillos = platillosSnapshot.hasData && categoriasSnapshot.hasData
+            final platillos =
+                platillosSnapshot.hasData && categoriasSnapshot.hasData
                 ? platillosSnapshot.data!.docs.where((doc) {
                     final datos = doc.data();
                     return datos['disponible'] == true &&
@@ -88,15 +91,17 @@ class DashboardScreen extends StatelessWidget {
                   }).toList()
                 : null;
 
-            final hayError = categoriasSnapshot.hasError ||
-                platillosSnapshot.hasError;
+            final hayError =
+                categoriasSnapshot.hasError || platillosSnapshot.hasError;
 
             return IndicadorCard(
               titulo: 'Platillos disponibles',
               valor: hayError ? 'Error' : platillos?.length.toString() ?? '...',
               registros: hayError
                   ? null
-                  : platillos?.map((doc) => _nombreRegistro('platillos', doc)).toList(),
+                  : platillos
+                        ?.map((doc) => _nombreRegistro('platillos', doc))
+                        .toList(),
               descripcion: 'Disponibles en categorías activas',
               icono: Icons.restaurant_menu,
             );
@@ -326,28 +331,14 @@ class DashboardScreen extends StatelessWidget {
 
           const SizedBox(height: 15),
 
-          LayoutBuilder(
-            builder: (context, constraints) {
-              int columnas = constraints.maxWidth >= 1050
-                  ? 4
-                  : constraints.maxWidth >= 550
-                  ? 2
-                  : 1;
-
-              final anchoTarjeta =
-                  (constraints.maxWidth - 15 * (columnas - 1)) / columnas;
-              final altoTarjeta = anchoTarjeta / (columnas == 1 ? 3.5 : 1.7);
-
-              return GridView.count(
-                crossAxisCount: columnas,
-                crossAxisSpacing: 15,
-                mainAxisSpacing: 15,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                childAspectRatio: anchoTarjeta / (altoTarjeta < 135 ? 135 : altoTarjeta),
-                children: _indicadores(),
-              );
-            },
+          GridView.extent(
+            maxCrossAxisExtent: 290,
+            mainAxisExtent: 155,
+            crossAxisSpacing: 15,
+            mainAxisSpacing: 15,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            children: _indicadores(),
           ),
 
           const SizedBox(height: 30),
@@ -452,55 +443,58 @@ class IndicadorCard extends StatelessWidget {
     showDialog<void>(
       context: context,
       builder: (context) => Dialog(
-        alignment: Alignment.centerRight,
-        insetPadding: const EdgeInsets.all(12),
+        alignment: Alignment.center,
+        insetPadding: const EdgeInsets.all(24),
         backgroundColor: AppColors.charcoal800,
-        child: SizedBox(
-          width: 320,
-          height: 340,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        titulo,
-                        style: const TextStyle(
-                          color: AppColors.gold400,
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Cerrar',
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.close, color: AppColors.gold400),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Expanded(
-                  child: elementos.isEmpty
-                      ? const Text(
-                          'No hay registros.',
-                          style: TextStyle(color: AppColors.textSecondary),
-                        )
-                      : ListView.builder(
-                          itemCount: elementos.length,
-                          itemBuilder: (context, index) => Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 8),
-                            child: Text(
-                              elementos[index],
-                              style: const TextStyle(color: AppColors.white),
-                            ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 320),
+          child: SizedBox(
+            width: double.infinity,
+            height: 340,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          titulo,
+                          style: const TextStyle(
+                            color: AppColors.gold400,
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
                           ),
                         ),
-                ),
-              ],
+                      ),
+                      IconButton(
+                        tooltip: 'Cerrar',
+                        onPressed: () => Navigator.of(context).pop(),
+                        icon: const Icon(Icons.close, color: AppColors.gold400),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Expanded(
+                    child: elementos.isEmpty
+                        ? const Text(
+                            'No hay registros.',
+                            style: TextStyle(color: AppColors.textSecondary),
+                          )
+                        : ListView.builder(
+                            itemCount: elementos.length,
+                            itemBuilder: (context, index) => Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              child: Text(
+                                elementos[index],
+                                style: const TextStyle(color: AppColors.white),
+                              ),
+                            ),
+                          ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -514,50 +508,83 @@ class IndicadorCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: AppColors.charcoal800,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border),
+        gradient: const LinearGradient(
+          colors: [AppColors.charcoal700, AppColors.charcoal900],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.gold500.withValues(alpha: 0.24)),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.charcoal950.withValues(alpha: 0.35),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Row(
             children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: AppColors.gold500.withValues(alpha: 0.13),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(icono, color: AppColors.gold400, size: 20),
+              ),
+              const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   titulo,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    color: AppColors.textSecondary,
+                    color: AppColors.gold300,
                     fontSize: 11,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
-              Icon(icono, color: AppColors.gold400, size: 21),
               if (elementos != null)
                 IconButton(
                   tooltip: 'Ver detalle de $titulo',
                   onPressed: () => _mostrarRegistros(context, elementos),
-                  constraints: const BoxConstraints.tightFor(width: 36, height: 32),
+                  constraints: const BoxConstraints.tightFor(
+                    width: 34,
+                    height: 34,
+                  ),
                   padding: EdgeInsets.zero,
+                  style: IconButton.styleFrom(
+                    backgroundColor: AppColors.gold500.withValues(alpha: 0.12),
+                  ),
                   icon: const Icon(
                     Icons.visibility_outlined,
                     color: AppColors.gold400,
-                    size: 19,
+                    size: 18,
                   ),
                 ),
             ],
           ),
+          const Spacer(),
           Text(
             valor,
             style: const TextStyle(
-              color: AppColors.gold400,
-              fontSize: 24,
-              fontWeight: FontWeight.bold,
+              color: AppColors.white,
+              fontSize: 27,
+              height: 1,
+              fontWeight: FontWeight.w800,
             ),
           ),
+          const SizedBox(height: 7),
           Text(
             descripcion,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               color: AppColors.textSecondary,
               fontSize: 10,
