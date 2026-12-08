@@ -53,7 +53,14 @@ void main() {
     );
     expect(
       find.descendant(of: menu, matching: find.text('BRASA & ORO')),
-      findsOneWidget,
+      findsNWidgets(2),
+    );
+    expect(
+      find.descendant(
+        of: menu,
+        matching: find.textContaining('Sistema integral'),
+      ),
+      findsNothing,
     );
   });
 

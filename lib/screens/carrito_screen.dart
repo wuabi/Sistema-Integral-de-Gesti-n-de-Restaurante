@@ -101,7 +101,9 @@ class _CarritoScreenState extends State<CarritoScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(texto),
-        backgroundColor: error ? AppColors.danger : AppColors.success,
+        backgroundColor: error
+            ? AppColors.notificationError
+            : AppColors.notificationSuccess,
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -137,7 +139,7 @@ class _CarritoScreenState extends State<CarritoScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Pedido registrado: $idPedido'),
-          backgroundColor: AppColors.success,
+          backgroundColor: AppColors.notificationSuccess,
         ),
       );
 

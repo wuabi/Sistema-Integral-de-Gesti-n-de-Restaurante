@@ -31,6 +31,7 @@ class _PrincipalScreenState extends State<PrincipalScreen> {
   Pedido? _pedidoDetalle;
   Platillo? _platilloEditando;
   int _paginaRegresoPlatillo = 2;
+  int _paginaRegresoDetalle = 7;
   final List<CarritoPendiente> _carritosPendientes = [];
   CarritoPendiente? _carritoSeleccionado;
 
@@ -65,11 +66,18 @@ class _PrincipalScreenState extends State<PrincipalScreen> {
   }
 
   void _mostrarDetallePedido(Pedido pedido) {
-    setState(() => _pedidoDetalle = pedido);
+    setState(() {
+      _paginaRegresoDetalle = paginaSeleccionada;
+      paginaSeleccionada = 8;
+      _pedidoDetalle = pedido;
+    });
   }
 
   void _cerrarDetallePedido() {
-    setState(() => _pedidoDetalle = null);
+    setState(() {
+      _pedidoDetalle = null;
+      paginaSeleccionada = _paginaRegresoDetalle;
+    });
   }
 
   void _editarPlatillo(Platillo platillo) {

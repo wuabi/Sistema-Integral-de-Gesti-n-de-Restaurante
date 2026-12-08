@@ -73,7 +73,10 @@ class _CocinaScreenState extends State<CocinaScreen> {
           : 'El pedido fue marcado como listo.';
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(mensaje), backgroundColor: AppColors.success),
+        SnackBar(
+          content: Text(mensaje),
+          backgroundColor: AppColors.notificationSuccess,
+        ),
       );
     } catch (e) {
       if (!mounted) return;
@@ -81,7 +84,7 @@ class _CocinaScreenState extends State<CocinaScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('No se pudo actualizar el pedido: $e'),
-          backgroundColor: AppColors.danger,
+          backgroundColor: AppColors.notificationError,
         ),
       );
     } finally {

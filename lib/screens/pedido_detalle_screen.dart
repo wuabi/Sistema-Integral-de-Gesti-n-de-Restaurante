@@ -116,8 +116,10 @@ class _PedidoDetalleContenido extends StatelessWidget {
                 onPressed: onVolver,
                 icon: const Icon(Icons.arrow_back),
               ),
-        title: const Text(
-          'Detalle del pedido',
+        title: Text(
+          'Detalle · ${pedido.numeroPedido}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
             fontWeight: FontWeight.bold,
             color: AppColors.gold300,
@@ -135,6 +137,8 @@ class _PedidoDetalleContenido extends StatelessWidget {
                 _encabezado(colorEstado),
                 const SizedBox(height: 24),
                 _informacionGeneral(),
+                const SizedBox(height: 24),
+                _seguimientoEstados(),
                 const SizedBox(height: 24),
                 _seccionPlatillos(),
                 const SizedBox(height: 24),
@@ -251,6 +255,117 @@ class _PedidoDetalleContenido extends StatelessWidget {
               _formatearFecha(pedido.fechaCierre!),
               Icons.event_available,
             ),
+        ],
+      ),
+    );
+  }
+
+  Widget _seguimientoEstados() {
+    final historial = pedido.historialEstados;
+    final eventos = pedido.historialParaMostrar;
+
+    return _panel(
+      titulo: 'Seguimiento de estados',
+      icono: Icons.timeline,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (historial.isEmpty) ...[
+            const Text(
+              'No hay cambios anteriores registrados para este pedido.',
+              style: TextStyle(color: AppColors.textSecondary),
+            ),
+            const SizedBox(height: 16),
+          ],
+          for (var index = 0; index < eventos.length; index++)
+            _eventoEstado(
+              eventos[index],
+              esUltimo: index == eventos.length - 1,
+              esEstadoActualSinHistorial: historial.isEmpty,
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _eventoEstado(
+    HistorialEstadoPedido evento, {
+    required bool esUltimo,
+    required bool esEstadoActualSinHistorial,
+  }) {
+    final color = _colorEstado(evento.estado);
+
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: 24,
+            child: Column(
+              children: [
+                Container(
+                  width: 12,
+                  height: 12,
+                  decoration: BoxDecoration(
+                    color: color,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                if (!esUltimo)
+                  Expanded(child: Container(width: 2, color: AppColors.border)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(bottom: esUltimo ? 0 : 18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _nombreEstado(evento.estado),
+                    style: TextStyle(color: color, fontWeight: FontWeight.bold),
+                  ),
+                  if (esEstadoActualSinHistorial)
+                    const Text(
+                      'Estado actual · sin historial previo',
+                      style: TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 12,
+                      ),
+                    ),
+                  if (evento.fecha != null)
+                    Text(
+                      _formatearFecha(evento.fecha!),
+                      style: const TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 12,
+                      ),
+                    )
+                  else if (esEstadoActualSinHistorial)
+                    const Text(
+                      'Fecha del cambio no disponible',
+                      style: TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 12,
+                      ),
+                    ),
+                  if (evento.motivo != null && evento.motivo!.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 5),
+                      child: Text(
+                        'Motivo: ${evento.motivo}',
+                        style: const TextStyle(
+                          color: AppColors.textSecondary,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     );

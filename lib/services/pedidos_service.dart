@@ -168,6 +168,9 @@ class PedidosService {
         descuento: descuentoRedondeado,
         total: total,
         observaciones: observaciones.trim(),
+        historialEstados: [
+          HistorialEstadoPedido(estado: 'pendiente', fecha: ahora),
+        ],
       );
 
       transaccion.set(pedidoRef, pedido.toMap());
@@ -519,8 +522,20 @@ class PedidosService {
       }
 
       // Las lecturas terminan antes de comenzar las escrituras.
+      final historialEstados = [
+        ...pedido.historialParaMostrar,
+        HistorialEstadoPedido(
+          estado: nuevoEstado,
+          fecha: DateTime.now(),
+          motivo: nuevoEstado == 'cancelado' ? motivoCancelacion.trim() : null,
+        ),
+      ];
+
       transaccion.update(pedidoRef, {
         'estado': nuevoEstado,
+        'historialEstados': historialEstados
+            .map((evento) => evento.toMap())
+            .toList(),
         if (nuevoEstado == 'cancelado')
           'fechaCierre': FieldValue.serverTimestamp(),
         if (nuevoEstado == 'cancelado')

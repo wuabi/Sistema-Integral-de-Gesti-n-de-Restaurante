@@ -149,9 +149,16 @@ class PagosService {
       });
 
       // 6. Marcar el pedido como pagado.
+      final historialEstados = [
+        ...pedido.historialParaMostrar,
+        HistorialEstadoPedido(estado: 'pagado', fecha: DateTime.now()),
+      ];
       transaccion.update(pedidoRef, {
         'estado': 'pagado',
         'fechaCierre': FieldValue.serverTimestamp(),
+        'historialEstados': historialEstados
+            .map((evento) => evento.toMap())
+            .toList(),
       });
 
       // Un pedido entregado se puede cobrar aunque la mesa se haya reasignado.

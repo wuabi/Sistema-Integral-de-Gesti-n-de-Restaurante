@@ -46,7 +46,9 @@ class _PlatillosScreenState extends State<PlatillosScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(mensaje),
-        backgroundColor: error ? AppColors.danger : AppColors.charcoal700,
+        backgroundColor: error
+            ? AppColors.notificationError
+            : AppColors.charcoal700,
       ),
     );
   }

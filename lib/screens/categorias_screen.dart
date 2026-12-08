@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../models/categoria.dart';
+import '../models/platillo.dart';
 import '../services/categorias_service.dart';
+import '../services/platillos_service.dart';
 import '../utils/app_colors.dart';
 
 class CategoriasScreen extends StatefulWidget {
@@ -13,6 +15,7 @@ class CategoriasScreen extends StatefulWidget {
 
 class _CategoriasScreenState extends State<CategoriasScreen> {
   final CategoriasService _servicio = CategoriasService();
+  final PlatillosService _platillosServicio = PlatillosService();
 
   final TextEditingController _nombreController = TextEditingController();
   final TextEditingController _descripcionController = TextEditingController();
@@ -22,6 +25,8 @@ class _CategoriasScreenState extends State<CategoriasScreen> {
 
   late final Stream<List<Categoria>> _categoriasStream = _servicio
       .obtenerCategorias();
+  late final Stream<List<Platillo>> _platillosStream = _platillosServicio
+      .obtenerPlatillos();
 
   String _filtroEstado = 'Todas';
 
@@ -46,7 +51,9 @@ class _CategoriasScreenState extends State<CategoriasScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(mensaje),
-        backgroundColor: error ? AppColors.danger : AppColors.charcoal700,
+        backgroundColor: error
+            ? AppColors.notificationError
+            : AppColors.charcoal700,
       ),
     );
   }
@@ -539,20 +546,52 @@ class _CategoriasScreenState extends State<CategoriasScreen> {
                         ? 2
                         : 1;
 
-                    return GridView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      itemCount: filtradas.length,
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: columnas,
-                        crossAxisSpacing: 16,
-                        mainAxisSpacing: 16,
-                        mainAxisExtent: 205,
-                      ),
-                      itemBuilder: (context, index) {
-                        final categoria = filtradas[index];
+                    return StreamBuilder<List<Platillo>>(
+                      stream: _platillosStream,
+                      builder: (context, platillosSnapshot) {
+                        if (platillosSnapshot.hasError) {
+                          return Padding(
+                            padding: const EdgeInsets.all(20),
+                            child: Text(
+                              'Error al cargar los platillos asociados: '
+                              '${platillosSnapshot.error}',
+                              style: const TextStyle(color: AppColors.danger),
+                            ),
+                          );
+                        }
 
-                        return _tarjetaCategoria(categoria);
+                        final conteos = <String, int>{};
+                        for (final platillo
+                            in platillosSnapshot.data ?? const <Platillo>[]) {
+                          conteos.update(
+                            platillo.categoriaId,
+                            (cantidad) => cantidad + 1,
+                            ifAbsent: () => 1,
+                          );
+                        }
+
+                        return GridView.builder(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          itemCount: filtradas.length,
+                          gridDelegate:
+                              SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: columnas,
+                                crossAxisSpacing: 16,
+                                mainAxisSpacing: 16,
+                                mainAxisExtent: 205,
+                              ),
+                          itemBuilder: (context, index) {
+                            final categoria = filtradas[index];
+
+                            return _tarjetaCategoria(
+                              categoria,
+                              cantidadPlatillos: platillosSnapshot.hasData
+                                  ? conteos[categoria.id] ?? 0
+                                  : null,
+                            );
+                          },
+                        );
                       },
                     );
                   },
@@ -604,7 +643,10 @@ class _CategoriasScreenState extends State<CategoriasScreen> {
     );
   }
 
-  Widget _tarjetaCategoria(Categoria categoria) {
+  Widget _tarjetaCategoria(
+    Categoria categoria, {
+    required int? cantidadPlatillos,
+  }) {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -699,6 +741,29 @@ class _CategoriasScreenState extends State<CategoriasScreen> {
               ),
             ),
           ),
+
+          Row(
+            children: [
+              const Icon(
+                Icons.restaurant_menu,
+                color: AppColors.gold400,
+                size: 14,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                cantidadPlatillos == null
+                    ? 'Cargando platillos...'
+                    : '$cantidadPlatillos '
+                          '${cantidadPlatillos == 1 ? 'platillo' : 'platillos'}',
+                style: const TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: 10,
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 8),
 
           Row(
             children: [

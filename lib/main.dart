@@ -31,6 +31,12 @@ class BrasaOroApp extends StatelessWidget {
           onPrimary: AppColors.charcoal950,
           onSurface: AppColors.white,
         ),
+        snackBarTheme: const SnackBarThemeData(
+          backgroundColor: AppColors.charcoal700,
+          contentTextStyle: TextStyle(color: AppColors.white, fontSize: 14),
+          actionTextColor: AppColors.gold300,
+          disabledActionTextColor: AppColors.textSecondary,
+        ),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
           fillColor: AppColors.charcoal950,

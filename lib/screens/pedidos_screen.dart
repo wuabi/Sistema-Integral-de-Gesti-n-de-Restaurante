@@ -98,17 +98,15 @@ class _PedidosScreenState extends State<PedidosScreen> {
     }
   }
 
-  String _formatearFecha(DateTime fecha) {
-    return Formatos.fechaHora(fecha);
-  }
-
   void _mostrarMensaje(String mensaje, {bool error = false}) {
     if (!mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(mensaje),
-        backgroundColor: error ? AppColors.danger : AppColors.success,
+        backgroundColor: error
+            ? AppColors.notificationError
+            : AppColors.notificationSuccess,
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -354,7 +352,7 @@ class _PedidosScreenState extends State<PedidosScreen> {
         ),
         const SizedBox(height: 6),
         Text(
-          'Consulta y administra los pedidos del restaurante.',
+          'Organiza los pedidos y actualiza su estado.',
           style: TextStyle(color: AppColors.textSecondary),
         ),
       ],
@@ -590,14 +588,6 @@ class _PedidosScreenState extends State<PedidosScreen> {
             children: [
               _datoIcono(Icons.person_outline, pedido.cliente),
               _datoIcono(Icons.table_restaurant_outlined, pedido.etiquetaMesa),
-              _datoIcono(
-                Icons.groups_outlined,
-                '${pedido.cantidadPersonas} personas',
-              ),
-              _datoIcono(
-                Icons.calendar_today_outlined,
-                _formatearFecha(pedido.fechaCreacion),
-              ),
             ],
           ),
           const Divider(color: AppColors.border, height: 25),
@@ -625,8 +615,8 @@ class _PedidosScreenState extends State<PedidosScreen> {
             children: [
               OutlinedButton.icon(
                 onPressed: () => _mostrarDetalle(pedido),
-                icon: const Icon(Icons.visibility_outlined, size: 17),
-                label: const Text('Ver información'),
+                icon: const Icon(Icons.receipt_long_outlined, size: 17),
+                label: const Text('Detalle completo'),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppColors.gold300,
                   side: const BorderSide(color: AppColors.gold600),

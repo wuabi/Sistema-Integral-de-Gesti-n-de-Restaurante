@@ -194,7 +194,9 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(mensaje),
-        backgroundColor: error ? AppColors.danger : AppColors.success,
+        backgroundColor: error
+            ? AppColors.notificationError
+            : AppColors.notificationSuccess,
         behavior: SnackBarBehavior.floating,
       ),
     );

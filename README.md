@@ -1,125 +1,162 @@
+# Brasa & Oro — Sistema de Gestión de Restaurante
 
-# Sistema Integral de Gestión de Restaurante
+## 1. Nombre del proyecto
 
-## 1. Descripción del proyecto
+**Brasa & Oro — Sistema de Gestión de Restaurante**
 
-El Sistema Integral de Gestión de Restaurante es una aplicación desarrollada en Flutter y Firebase, diseñada para facilitar y organizar las operaciones administrativas y operativas de un restaurante.
+## 2. Integrantes
 
-El sistema permite gestionar categorías, platillos, mesas, pedidos, preparación de alimentos, cobros y reportes, manteniendo la información almacenada en Firebase Firestore.
+- Loany Nohelia Matamoros Mejía
+- Nury Fabiola Velásquez Caceres
+- Samantha Polette Posso Salgado
 
-## 2. Objetivo general
+## 3. Descripción general
 
-Desarrollar un sistema que permita administrar de manera eficiente los procesos de un restaurante mediante herramientas digitales, facilitando el control de pedidos, mesas, platillos, pagos y reportes.
+Brasa & Oro es un restaurante de tipo *steakhouse* y parrilla. Este proyecto proporciona una aplicación para apoyar sus tareas administrativas y operativas: organizar el menú y las mesas, registrar pedidos, dar seguimiento a su preparación, procesar cobros y consultar reportes.
 
-## 3. Tecnologías utilizadas
+La información principal se almacena en Cloud Firestore y varias pantallas reciben actualizaciones en tiempo real.
 
-- Flutter: desarrollo de la interfaz de usuario.
-- Dart: lenguaje de programación.
-- Firebase Core: conexión con Firebase.
-- Cloud Firestore: almacenamiento de información en la nube.
-- Visual Studio Code: entorno de desarrollo.
+## 4. Plataforma seleccionada
 
-## 4. Estructura del proyecto
+La plataforma configurada en el proyecto es **Web**, mediante Flutter Web. La aplicación se ejecuta en un navegador; la configuración actual de Firebase (`lib/firebase_options.dart`) contiene opciones para Web.
 
-El proyecto está organizado en las siguientes carpetas:
+## 5. Tecnologías utilizadas
 
-- models: contiene los modelos de datos.
-- services: contiene los servicios de conexión y operaciones con Firebase.
-- screens: contiene las pantallas del sistema.
-- utils: contiene funciones auxiliares, cálculos, validaciones y estilos.
+- **Flutter** y **Dart**: interfaz y lógica de la aplicación.
+- **Firebase Core**: inicialización de Firebase.
+- **Cloud Firestore**: base de datos documental y sincronización en tiempo real.
+- **`pdf` y `printing`**: generación, impresión y guardado de comprobantes e informes.
+- **Visual Studio Code**: entorno de desarrollo recomendado.
+- **Google Chrome**: ejecución local de la versión web.
 
-## 5. Módulos del sistema
+## 6. Módulos implementados
 
-El sistema cuenta con los siguientes módulos:
+La aplicación cuenta con las doce pantallas funcionales requeridas:
 
-1. Dashboard: muestra indicadores generales del restaurante.
-2. Categorías: administración de categorías de platillos.
-3. Platillos: registro y administración de productos del menú.
-4. Mesas: gestión de mesas y disponibilidad.
-5. Nuevo pedido: permite registrar pedidos de clientes.
-6. Pedidos: consulta y administración de pedidos.
-7. Detalle de pedido: visualización de la información de cada pedido.
-8. Cocina: seguimiento de pedidos y preparación.
-9. Caja: registro y control de cobros.
-10. Reportes: consulta de información mediante rangos de fechas.
-11. Pagos: consulta del historial de pagos.
-12. Carrito: revisión de platillos, cantidades y descuentos antes de confirmar.
+1. **Dashboard**: indicadores generales del restaurante y accesos rápidos.
+2. **Gestión de categorías**: creación, edición, orden y activación de categorías.
+3. **Gestión de platillos**: listado, búsqueda, filtrado y disponibilidad.
+4. **Formulario de platillos**: registro y edición de alimentos y bebidas.
+5. **Gestión de mesas**: disponibilidad, ocupación, capacidad y ubicación.
+6. **Nuevo pedido**: selección de mesa o modalidad para llevar, cliente y platillos.
+7. **Carrito y confirmación**: revisión de cantidades, descuento y total antes de crear el pedido.
+8. **Gestión de pedidos**: listado general, búsqueda, filtros por estado y acciones operativas.
+9. **Detalle del pedido**: consulta del consumo, resumen del cobro y seguimiento de estados.
+10. **Panel de cocina**: control de pedidos pendientes, en preparación y listos.
+11. **Caja y cobros**: registro de pagos, consulta de pagos y comprobantes.
+12. **Reportes e historial**: consultas de ventas, pedidos y estadísticas por periodo.
 
-## 6. Base de datos
+Los formularios secundarios de categorías y mesas se presentan como ventanas de diálogo.
 
-El sistema utiliza Cloud Firestore y cuenta con seis colecciones principales:
+## 7. Estructura de las seis colecciones de Firestore
 
-| Colección | Descripción |
+Los nombres de las colecciones están escritos tal como se usan en Firestore. Los campos indicados son los que maneja el modelo de la aplicación; `id` corresponde al identificador del documento.
+
+| Colección | Campos principales |
 |---|---|
-| categorias | Almacena las categorías de los platillos. |
-| platillos | Almacena la información de los productos del menú. |
-| mesas | Registra las mesas y su disponibilidad. |
-| pedidos | Almacena los pedidos realizados. |
-| detalle_pedidos | Guarda los platillos y cantidades de cada pedido. |
-| pagos | Almacena los cobros realizados. |
+| `categorias` | `nombre` (String), `descripcion` (String), `activo` (Boolean), `orden` (Integer). |
+| `platillos` | `categoriaId` (String), `nombre` (String), `descripcion` (String), `precio` (Number), `disponible` (Boolean), `tiempoPreparacion` (Integer), `imagenUrl` (String). |
+| `mesas` | `numero` (Integer), `capacidad` (Integer), `estado` (String: `disponible`, `ocupada` o `fuera_servicio`), `ubicacion` (String), `pedidoActualId` (String o `null`). |
+| `pedidos` | `numeroPedido` (String), `mesaId` (String; vacío para pedidos para llevar), `cliente` (String), `cantidadPersonas` (Integer), `estado` (String), `fechaCreacion` y `fechaCierre` (Timestamp), `subtotal`, `descuento` y `total` (Number), `observaciones` (String), `historialEstados` (lista de `{ estado, fecha, motivo? }`). |
+| `detalle_pedidos` | `pedidoId` (String), `platilloId` (String), `nombrePlatillo` (String), `precioUnitario` (Number), `cantidad` (Integer), `subtotal` (Number), `observaciones` (String). El nombre y precio guardados son una instantánea del pedido. |
+| `pagos` | `pedidoId` (String), `metodoPago` (String: `efectivo`, `tarjeta` o `transferencia`), `montoTotal`, `montoRecibido` y `cambio` (Number), `referencia` (String o `null`), `fechaPago` (Timestamp). |
 
-## 7. Funcionalidades principales
+## 8. Diagrama de relaciones entre colecciones
 
-- Registro, consulta, modificación y eliminación de información según las operaciones disponibles en cada módulo.
-- Búsqueda y filtrado de platillos y pedidos.
-- Registro de pedidos y sus detalles mediante transacciones de Firestore.
-- Control de estados de los pedidos.
-- Seguimiento de pedidos desde cocina.
-- Registro de pagos en efectivo, tarjeta y transferencia.
-- Cálculo de montos recibidos y cambio.
-- Visualización inmediata de la factura al registrar un pago, con opción de imprimir o guardar en PDF desde caja o historial.
-- Aplicación de descuentos en pedidos.
-- Liberación de mesas después del cobro.
-- Consulta de historial de pagos.
-- Generación de reportes por rangos de fechas.
-- Actualización de información mediante consultas en tiempo real.
+```mermaid
+erDiagram
+    categorias ||--o{ platillos : categoriaId
+    platillos ||--o{ detalle_pedidos : platilloId
+    pedidos ||--|{ detalle_pedidos : pedidoId
+    mesas o|--o{ pedidos : mesaId
+    pedidos ||--o| pagos : pedidoId
+```
 
-## 8. Instalación y ejecución
+- Una categoría puede contener varios platillos.
+- Los detalles conectan cada pedido con sus platillos y guardan el nombre y precio aplicados en ese momento.
+- Una mesa puede asociarse a distintos pedidos a lo largo del tiempo; `mesas.pedidoActualId` identifica el pedido que tiene asignado actualmente.
+- Un pedido puede tener cero o un pago. La aplicación usa el identificador del pedido como identificador del documento en `pagos`.
+- En pedidos para llevar, `mesaId` se guarda vacío y no hay relación con una mesa.
 
-Para ejecutar el proyecto se necesita tener instalado Flutter y configurado Firebase.
+## 9. Diagrama del flujo de estados de los pedidos
 
-Pasos:
+```mermaid
+stateDiagram-v2
+    [*] --> Pendiente : Registrar pedido
+    Pendiente --> EnPreparacion : Iniciar preparación
+    EnPreparacion --> Listo : Marcar como listo
+    Listo --> Entregado : Marcar como entregado
+    Entregado --> Pagado : Registrar cobro
+    Pendiente --> Cancelado : Cancelar con motivo
+    EnPreparacion --> Cancelado : Cancelar con motivo
+```
 
-1. Descargar o clonar el proyecto.
-2. Abrir la carpeta del proyecto en Visual Studio Code.
-3. Ejecutar el siguiente comando:
+Los cambios quedan guardados en `historialEstados` con fecha; las cancelaciones también registran el motivo. Los pedidos creados antes de este historial no tienen fechas de cambios anteriores disponibles, pero el detalle muestra su estado actual.
 
+## 10. Procesos de registro y cobro
+
+### Registro de un pedido
+
+1. Se selecciona una mesa disponible o la modalidad para llevar, además del cliente y la cantidad de personas.
+2. Se agregan platillos y cantidades; el sistema valida su disponibilidad y los datos de la mesa.
+3. En una transacción de Firestore se vuelven a verificar la mesa, los platillos y sus categorías activas.
+4. Se calculan subtotal, descuento y total. El precio y nombre vigentes de cada platillo se guardan en `detalle_pedidos` como instantánea.
+5. Se registra el pedido en estado `pendiente` junto con el primer evento del historial y sus detalles. Si se eligió una mesa, se marca como ocupada y se asocia al pedido.
+
+### Cobro de un pedido
+
+1. Caja permite cobrar pedidos en estado `entregado`.
+2. Se selecciona el método de pago. Para efectivo se valida el monto recibido y se calcula el cambio; para transferencia se solicita la referencia.
+3. Una transacción registra el pago, actualiza el pedido a `pagado`, añade el evento al historial y libera la mesa si todavía está asignada a ese pedido.
+4. Al completar el cobro, la aplicación puede mostrar el comprobante y permite imprimirlo o guardarlo como PDF.
+
+## 11. Configuración y ejecución
+
+### Requisitos
+
+- Flutter SDK instalado y disponible en `PATH`.
+- Google Chrome.
+- Acceso a un proyecto de Firebase con Cloud Firestore habilitado.
+
+### Pasos
+
+1. Clonar o descargar este repositorio y abrir la carpeta del proyecto.
+2. Instalar dependencias:
+
+   ```bash
    flutter pub get
+   ```
 
-4. Verificar la configuración de Firebase.
-5. Ejecutar la aplicación:
+3. Revisar `lib/firebase_options.dart`. La configuración incluida corresponde a Firebase Web. Si se utiliza otro proyecto Firebase, generar su configuración con FlutterFire CLI.
+4. Crear Cloud Firestore y publicar las reglas del archivo `firestore.rules`:
 
-   flutter run
+   ```bash
+   firebase deploy --only firestore:rules
+   ```
 
-## 9. Verificación del proyecto
+   **Importante:** las reglas actuales contienen una fecha límite del **15 de diciembre de 2026**; deben revisarse y actualizarse antes de esa fecha para evitar que las operaciones dejen de estar permitidas.
 
-Para comprobar el estado del código se puede ejecutar:
+5. Ejecutar la aplicación en Chrome:
 
+   ```bash
+   flutter run -d chrome
+   ```
+
+6. Verificar el proyecto:
+
+   ```bash
    flutter analyze
+   flutter test
+   ```
 
-Este comando permite identificar errores y advertencias en el proyecto.
+## 12. Capturas de pantalla
 
-## 10. Datos de prueba
+Las siguientes capturas muestran la aplicación ejecutándose:
 
-Para comprobar el funcionamiento del sistema se recomienda utilizar:
+![Dashboard de Brasa & Oro](docs/capturas/dashboard.png)
 
-- Categorías: Bebidas, Comidas y Postres.
-- Platillos: Hamburguesa, Pizza, Refresco y Pastel.
-- Mesas: Mesa 1, Mesa 2 y Mesa 3.
-- Clientes: Cliente de prueba 1 y Cliente de prueba 2.
-- Pedidos: pedidos con diferentes cantidades y platillos.
-- Pagos: pruebas con efectivo, tarjeta y transferencia.
+![Gestión de mesas](docs/capturas/mesas.png)
 
-Los datos deben registrarse desde la aplicación o en Firebase Firestore, respetando los campos definidos en los modelos del proyecto.
+![Gestión de categorías](docs/capturas/categorias.png)
 
-## 11. Seguridad
-
-El proyecto utiliza reglas de seguridad de Cloud Firestore para controlar el acceso a las colecciones de la base de datos.
-
-Las reglas deben mantenerse actualizadas y configurarse de acuerdo con el mecanismo de autenticación y los permisos utilizados por la aplicación.
-
-## 12. Autoría
-
-Proyecto académico: Sistema Integral de Gestión de Restaurante.
-
-Tecnologías principales: Flutter, Dart y Firebase.
+![Gestión de platillos](docs/capturas/platillos.png)

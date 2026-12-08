@@ -28,98 +28,167 @@ class _MesasScreenState extends State<MesasScreen> {
     super.dispose();
   }
 
-  Future<void> _formularioMesa({Mesa? mesa}) async {
+  Future<void> _formularioMesa({required List<Mesa> mesas, Mesa? mesa}) async {
     String numero = mesa?.numero.toString() ?? '';
     String capacidad = mesa?.capacidad.toString() ?? '';
-    String ubicacion = mesa?.ubicacion ?? '';
+    const otraUbicacion = '';
+    final ubicacionesExistentes =
+        mesas
+            .map((mesa) => mesa.ubicacion.trim())
+            .where((ubicacion) => ubicacion.isNotEmpty)
+            .toSet()
+            .toList()
+          ..sort();
+    final ubicacionController = TextEditingController(
+      text: mesa?.ubicacion ?? '',
+    );
+    String? ubicacionSeleccionada = mesa == null
+        ? (ubicacionesExistentes.isEmpty ? otraUbicacion : null)
+        : ubicacionesExistentes.contains(mesa.ubicacion.trim())
+        ? mesa.ubicacion.trim()
+        : otraUbicacion;
 
     final formulario = GlobalKey<FormState>();
 
     final resultado = await showDialog<Mesa>(
       context: context,
-      builder: (context) {
-        return AlertDialog(
-          backgroundColor: AppColors.charcoal800,
-          title: Text(
-            mesa == null ? 'Registrar mesa' : 'Editar mesa',
-            style: const TextStyle(color: AppColors.gold400),
-          ),
-          content: Form(
-            key: formulario,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextFormField(
-                    initialValue: numero,
-                    decoration: const InputDecoration(
-                      labelText: 'Número de mesa',
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          return AlertDialog(
+            backgroundColor: AppColors.charcoal800,
+            title: Text(
+              mesa == null ? 'Registrar mesa' : 'Editar mesa',
+              style: const TextStyle(color: AppColors.gold400),
+            ),
+            content: Form(
+              key: formulario,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextFormField(
+                      initialValue: numero,
+                      decoration: const InputDecoration(
+                        labelText: 'Número de mesa',
+                      ),
+                      keyboardType: TextInputType.number,
+                      onChanged: (valor) => numero = valor,
+                      validator: (valor) {
+                        if ((int.tryParse(valor ?? '') ?? 0) <= 0) {
+                          return 'Ingrese un número válido';
+                        }
+                        return null;
+                      },
                     ),
-                    keyboardType: TextInputType.number,
-                    onChanged: (valor) => numero = valor,
-                    validator: (valor) {
-                      if ((int.tryParse(valor ?? '') ?? 0) <= 0) {
-                        return 'Ingrese un número válido';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 15),
-                  TextFormField(
-                    initialValue: capacidad,
-                    decoration: const InputDecoration(labelText: 'Capacidad'),
-                    keyboardType: TextInputType.number,
-                    onChanged: (valor) => capacidad = valor,
-                    validator: (valor) {
-                      if ((int.tryParse(valor ?? '') ?? 0) <= 0) {
-                        return 'Ingrese una capacidad válida';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 15),
-                  TextFormField(
-                    initialValue: ubicacion,
-                    decoration: const InputDecoration(labelText: 'Ubicación'),
-                    onChanged: (valor) => ubicacion = valor,
-                    validator: (valor) {
-                      if (valor == null || valor.trim().isEmpty) {
-                        return 'Ingrese la ubicación';
-                      }
-                      return null;
-                    },
-                  ),
-                ],
+                    const SizedBox(height: 15),
+                    TextFormField(
+                      initialValue: capacidad,
+                      decoration: const InputDecoration(labelText: 'Capacidad'),
+                      keyboardType: TextInputType.number,
+                      onChanged: (valor) => capacidad = valor,
+                      validator: (valor) {
+                        if ((int.tryParse(valor ?? '') ?? 0) <= 0) {
+                          return 'Ingrese una capacidad válida';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 15),
+                    DropdownButtonFormField<String>(
+                      key: ValueKey(ubicacionSeleccionada),
+                      initialValue: ubicacionSeleccionada,
+                      isExpanded: true,
+                      dropdownColor: AppColors.charcoal700,
+                      decoration: const InputDecoration(labelText: 'Ubicación'),
+                      hint: const Text('Seleccione una ubicación'),
+                      items: [
+                        ...ubicacionesExistentes.map(
+                          (ubicacion) => DropdownMenuItem(
+                            value: ubicacion,
+                            child: Text(
+                              ubicacion,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
+                        const DropdownMenuItem(
+                          value: otraUbicacion,
+                          child: Text('Agregar otra ubicación...'),
+                        ),
+                      ],
+                      onChanged: (valor) {
+                        setDialogState(() {
+                          if (valor == otraUbicacion &&
+                              ubicacionSeleccionada != otraUbicacion) {
+                            ubicacionController.clear();
+                          } else if (valor != null && valor != otraUbicacion) {
+                            ubicacionController.text = valor;
+                          }
+                          ubicacionSeleccionada = valor;
+                        });
+                      },
+                      validator: (valor) {
+                        if (valor == null) {
+                          return 'Seleccione una ubicación';
+                        }
+                        return null;
+                      },
+                    ),
+                    if (ubicacionSeleccionada == otraUbicacion) ...[
+                      const SizedBox(height: 15),
+                      TextFormField(
+                        controller: ubicacionController,
+                        decoration: const InputDecoration(
+                          labelText: 'Nueva ubicación',
+                          hintText: 'Ej. Terraza o salón principal',
+                        ),
+                        validator: (valor) {
+                          if (ubicacionSeleccionada == otraUbicacion &&
+                              (valor == null || valor.trim().isEmpty)) {
+                            return 'Ingrese la nueva ubicación';
+                          }
+                          return null;
+                        },
+                      ),
+                    ],
+                  ],
+                ),
               ),
             ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancelar'),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                if (!formulario.currentState!.validate()) return;
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancelar'),
+              ),
+              ElevatedButton(
+                onPressed: () {
+                  if (!formulario.currentState!.validate()) return;
 
-                Navigator.pop(
-                  context,
-                  Mesa(
-                    id: mesa?.id ?? '',
-                    numero: int.parse(numero),
-                    capacidad: int.parse(capacidad),
-                    ubicacion: ubicacion.trim(),
-                    estado: mesa?.estado ?? 'disponible',
-                    pedidoActualId: mesa?.pedidoActualId,
-                  ),
-                );
-              },
-              child: const Text('Guardar'),
-            ),
-          ],
-        );
-      },
+                  final ubicacion = ubicacionSeleccionada == otraUbicacion
+                      ? ubicacionController.text.trim()
+                      : ubicacionSeleccionada!;
+
+                  Navigator.pop(
+                    context,
+                    Mesa(
+                      id: mesa?.id ?? '',
+                      numero: int.parse(numero),
+                      capacidad: int.parse(capacidad),
+                      ubicacion: ubicacion,
+                      estado: mesa?.estado ?? 'disponible',
+                      pedidoActualId: mesa?.pedidoActualId,
+                    ),
+                  );
+                },
+                child: const Text('Guardar'),
+              ),
+            ],
+          );
+        },
+      ),
     );
+    ubicacionController.dispose();
 
     if (resultado == null) return;
 
@@ -143,7 +212,9 @@ class _MesasScreenState extends State<MesasScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(mensaje),
-        backgroundColor: error ? AppColors.danger : AppColors.charcoal700,
+        backgroundColor: error
+            ? AppColors.notificationError
+            : AppColors.charcoal700,
       ),
     );
   }
@@ -323,7 +394,7 @@ class _MesasScreenState extends State<MesasScreen> {
               const SizedBox(height: 25),
 
               ElevatedButton.icon(
-                onPressed: () => _formularioMesa(),
+                onPressed: () => _formularioMesa(mesas: mesas),
                 icon: const Icon(Icons.add),
                 label: const Text('Registrar mesa'),
                 style: ElevatedButton.styleFrom(
@@ -368,65 +439,7 @@ class _MesasScreenState extends State<MesasScreen> {
 
               const SizedBox(height: 30),
 
-              // Filtros.
-              Row(
-                children: [
-                  const Expanded(
-                    child: Text(
-                      'DISTRIBUCIÓN DE MESAS',
-                      style: TextStyle(
-                        color: AppColors.gold400,
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 1.5,
-                      ),
-                    ),
-                  ),
-                  SizedBox(
-                    width: 190,
-                    child: DropdownButtonFormField<String>(
-                      key: ValueKey(_filtro),
-                      initialValue: _filtro,
-                      dropdownColor: AppColors.charcoal700,
-                      decoration: const InputDecoration(
-                        labelText: 'Filtrar por estado',
-                        contentPadding: EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
-                        ),
-                      ),
-                      items: const [
-                        DropdownMenuItem(
-                          value: 'todas',
-                          child: Text('Todas las mesas'),
-                        ),
-                        DropdownMenuItem(
-                          value: 'disponibles',
-                          child: Text('Disponibles'),
-                        ),
-                        DropdownMenuItem(
-                          value: 'ocupadas',
-                          child: Text('Ocupadas'),
-                        ),
-                        DropdownMenuItem(
-                          value: 'fuera_servicio',
-                          child: Text('Fuera de servicio'),
-                        ),
-                      ],
-                      onChanged: (valor) {
-                        if (valor != null) {
-                          setState(() {
-                            _filtro = valor;
-                          });
-                        }
-                      },
-                    ),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 18),
-
+              // Filtros agrupados en una sola barra.
               _filtrosAdicionales(),
 
               const SizedBox(height: 16),
@@ -497,7 +510,7 @@ class _MesasScreenState extends State<MesasScreen> {
                         mainAxisExtent: 225,
                       ),
                       itemBuilder: (context, index) {
-                        return _tarjetaMesa(mesasFiltradas[index]);
+                        return _tarjetaMesa(mesasFiltradas[index], mesas);
                       },
                     );
                   },
@@ -510,83 +523,154 @@ class _MesasScreenState extends State<MesasScreen> {
   }
 
   Widget _filtrosAdicionales() {
-    return Wrap(
-      spacing: 12,
-      runSpacing: 12,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        SizedBox(
-          width: 280,
-          child: TextField(
-            controller: _busquedaController,
-            onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(
-              labelText: 'Buscar mesa',
-              hintText: 'Número o ubicación',
-              prefixIcon: const Icon(Icons.search, color: AppColors.gold400),
-              suffixIcon: _busquedaController.text.isEmpty
-                  ? null
-                  : IconButton(
-                      tooltip: 'Limpiar búsqueda',
-                      icon: const Icon(Icons.close),
-                      onPressed: () {
-                        setState(() {
-                          _busquedaController.clear();
-                        });
-                      },
-                    ),
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.charcoal800,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'DISTRIBUCIÓN DE MESAS',
+            style: TextStyle(
+              color: AppColors.gold400,
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 1.5,
             ),
           ),
-        ),
-
-        SizedBox(
-          width: 210,
-          child: DropdownButtonFormField<int>(
-            isExpanded: true,
-            key: ValueKey(_capacidadMinima),
-            initialValue: _capacidadMinima,
-            dropdownColor: AppColors.charcoal700,
-            decoration: const InputDecoration(
-              labelText: 'Capacidad mínima',
-              prefixIcon: Icon(Icons.people_outline, color: AppColors.gold400),
-            ),
-            items: const [
-              DropdownMenuItem(
-                value: 0,
-                child: Text(
-                  'Cualquier capacidad',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              SizedBox(
+                width: 280,
+                child: TextField(
+                  controller: _busquedaController,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    labelText: 'Buscar mesa',
+                    hintText: 'Número o ubicación',
+                    prefixIcon: const Icon(
+                      Icons.search,
+                      color: AppColors.gold400,
+                    ),
+                    suffixIcon: _busquedaController.text.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: 'Limpiar búsqueda',
+                            icon: const Icon(Icons.close),
+                            onPressed: () {
+                              setState(() {
+                                _busquedaController.clear();
+                              });
+                            },
+                          ),
+                  ),
                 ),
               ),
-              DropdownMenuItem(value: 2, child: Text('2 o más personas')),
-              DropdownMenuItem(value: 4, child: Text('4 o más personas')),
-              DropdownMenuItem(value: 6, child: Text('6 o más personas')),
-              DropdownMenuItem(value: 8, child: Text('8 o más personas')),
+              SizedBox(
+                width: 190,
+                child: DropdownButtonFormField<String>(
+                  key: ValueKey(_filtro),
+                  initialValue: _filtro,
+                  dropdownColor: AppColors.charcoal700,
+                  decoration: const InputDecoration(
+                    labelText: 'Filtrar por estado',
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                  ),
+                  items: const [
+                    DropdownMenuItem(
+                      value: 'todas',
+                      child: Text('Todas las mesas'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'disponibles',
+                      child: Text('Disponibles'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'ocupadas',
+                      child: Text('Ocupadas'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'fuera_servicio',
+                      child: Text('Fuera de servicio'),
+                    ),
+                  ],
+                  onChanged: (valor) {
+                    if (valor != null) {
+                      setState(() {
+                        _filtro = valor;
+                      });
+                    }
+                  },
+                ),
+              ),
+              SizedBox(
+                width: 210,
+                child: DropdownButtonFormField<int>(
+                  isExpanded: true,
+                  key: ValueKey(_capacidadMinima),
+                  initialValue: _capacidadMinima,
+                  dropdownColor: AppColors.charcoal700,
+                  decoration: const InputDecoration(
+                    labelText: 'Capacidad mínima',
+                    prefixIcon: Icon(
+                      Icons.people_outline,
+                      color: AppColors.gold400,
+                    ),
+                  ),
+                  items: const [
+                    DropdownMenuItem(
+                      value: 0,
+                      child: Text(
+                        'Cualquier capacidad',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    DropdownMenuItem(value: 2, child: Text('2 o más personas')),
+                    DropdownMenuItem(value: 4, child: Text('4 o más personas')),
+                    DropdownMenuItem(value: 6, child: Text('6 o más personas')),
+                    DropdownMenuItem(value: 8, child: Text('8 o más personas')),
+                  ],
+                  onChanged: (valor) {
+                    setState(() {
+                      _capacidadMinima = valor ?? 0;
+                    });
+                  },
+                ),
+              ),
+              TextButton.icon(
+                onPressed: () {
+                  setState(() {
+                    _busquedaController.clear();
+                    _capacidadMinima = 0;
+                    _filtro = 'todas';
+                  });
+                },
+                icon: const Icon(
+                  Icons.filter_alt_off,
+                  color: AppColors.gold400,
+                ),
+                label: const Text(
+                  'Limpiar filtros',
+                  style: TextStyle(color: AppColors.gold400),
+                ),
+              ),
             ],
-            onChanged: (valor) {
-              setState(() {
-                _capacidadMinima = valor ?? 0;
-              });
-            },
           ),
-        ),
-
-        TextButton.icon(
-          onPressed: () {
-            setState(() {
-              _busquedaController.clear();
-              _capacidadMinima = 0;
-              _filtro = 'todas';
-            });
-          },
-          icon: const Icon(Icons.filter_alt_off, color: AppColors.gold400),
-          label: const Text(
-            'Limpiar filtros',
-            style: TextStyle(color: AppColors.gold400),
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -630,7 +714,7 @@ class _MesasScreenState extends State<MesasScreen> {
     );
   }
 
-  Widget _tarjetaMesa(Mesa mesa) {
+  Widget _tarjetaMesa(Mesa mesa, List<Mesa> mesas) {
     final colorEstado = switch (mesa.estado) {
       'disponible' => AppColors.success,
       'ocupada' => AppColors.warning,
@@ -682,7 +766,7 @@ class _MesasScreenState extends State<MesasScreen> {
                     if (valor == 'estado') {
                       _cambiarEstado(mesa);
                     } else if (valor == 'editar') {
-                      _formularioMesa(mesa: mesa);
+                      _formularioMesa(mesas: mesas, mesa: mesa);
                     } else if (valor == 'eliminar') {
                       _confirmarEliminarMesa(mesa);
                     }

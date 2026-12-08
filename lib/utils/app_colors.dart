@@ -21,5 +21,8 @@ class AppColors {
   static const Color warning = Color(0xFFFBBF24);
   static const Color danger = Color(0xFFFB7185);
 
+  static const Color notificationSuccess = Color(0xFF14532D);
+  static const Color notificationError = Color(0xFF7F1D1D);
+
   static const Color border = Color(0x4AE8A838);
 }

@@ -398,7 +398,7 @@ class _CajaScreenState extends State<CajaScreen> {
                             ScaffoldMessenger.of(dialogContext).showSnackBar(
                               SnackBar(
                                 content: Text(errorMonto),
-                                backgroundColor: AppColors.danger,
+                                backgroundColor: AppColors.notificationError,
                                 behavior: SnackBarBehavior.floating,
                               ),
                             );
@@ -450,7 +450,7 @@ class _CajaScreenState extends State<CajaScreen> {
                                       '',
                                     ),
                                   ),
-                                  backgroundColor: AppColors.danger,
+                                  backgroundColor: AppColors.notificationError,
                                 ),
                               );
                             }
@@ -502,7 +502,7 @@ class _CajaScreenState extends State<CajaScreen> {
           content: Text(
             'El pago se registró, pero no se pudo abrir la factura: $e',
           ),
-          backgroundColor: AppColors.danger,
+          backgroundColor: AppColors.notificationError,
         ),
       );
     }
@@ -885,7 +885,7 @@ class _CajaScreenState extends State<CajaScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('No se pudo cargar la factura: $e'),
-          backgroundColor: AppColors.danger,
+          backgroundColor: AppColors.notificationError,
         ),
       );
     }
@@ -1324,7 +1324,7 @@ class _CajaScreenState extends State<CajaScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('No se pudo imprimir la factura: $e'),
-          backgroundColor: AppColors.danger,
+          backgroundColor: AppColors.notificationError,
         ),
       );
     }

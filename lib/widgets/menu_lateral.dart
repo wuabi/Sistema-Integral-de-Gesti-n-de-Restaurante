@@ -185,7 +185,7 @@ class MenuLateral extends StatelessWidget {
                 SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Sistema integral\nBRASA & ORO',
+                    'BRASA & ORO',
                     style: TextStyle(
                       color: AppColors.textSecondary,
                       fontSize: 11,

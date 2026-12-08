@@ -516,7 +516,7 @@ class _ReportesScreenState extends State<ReportesScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('No se pudo imprimir el reporte: $e'),
-          backgroundColor: AppColors.danger,
+          backgroundColor: AppColors.notificationError,
         ),
       );
     }
