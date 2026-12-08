@@ -281,6 +281,10 @@ class _PlatillosScreenState extends State<PlatillosScreen> {
                             child: DropdownButtonFormField<String>(
                               initialValue: _categoriaSeleccionada,
                               dropdownColor: AppColors.charcoal700,
+                              isExpanded: true,
+                              isDense: true,
+                              menuMaxHeight: 280,
+                              borderRadius: BorderRadius.circular(10),
                               decoration: const InputDecoration(
                                 labelText: 'Categoría',
                               ),
@@ -292,7 +296,10 @@ class _PlatillosScreenState extends State<PlatillosScreen> {
                                 ...categorias.map((categoria) {
                                   return DropdownMenuItem(
                                     value: categoria.id,
-                                    child: Text(categoria.nombre),
+                                    child: Text(
+                                      categoria.nombre,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
                                   );
                                 }),
                               ],
@@ -310,6 +317,10 @@ class _PlatillosScreenState extends State<PlatillosScreen> {
                             child: DropdownButtonFormField<String>(
                               initialValue: _filtroDisponibilidad,
                               dropdownColor: AppColors.charcoal700,
+                              isExpanded: true,
+                              isDense: true,
+                              menuMaxHeight: 280,
+                              borderRadius: BorderRadius.circular(10),
                               decoration: const InputDecoration(
                                 labelText: 'Disponibilidad',
                               ),
