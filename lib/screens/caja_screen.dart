@@ -582,35 +582,43 @@ class _CajaScreenState extends State<CajaScreen> {
                       () => busqueda = valor.trim().toLowerCase(),
                     ),
                   ),
-                  Row(
-                    children: [
-                      TextButton.icon(
-                        onPressed: () async {
-                          final fecha = await showDatePicker(
-                            context: context,
-                            initialDate: fechaPago ?? DateTime.now(),
-                            firstDate: DateTime(2000),
-                            lastDate: DateTime(2100),
-                          );
-                          if (fecha == null || !context.mounted) return;
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 12,
+                    ),
+                    child: Wrap(
+                      spacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        TextButton.icon(
+                          onPressed: () async {
+                            final fecha = await showDatePicker(
+                              context: context,
+                              initialDate: fechaPago ?? DateTime.now(),
+                              firstDate: DateTime(2000),
+                              lastDate: DateTime(2100),
+                            );
+                            if (fecha == null || !context.mounted) return;
 
-                          actualizarFiltros(() => fechaPago = fecha);
-                        },
-                        icon: const Icon(Icons.calendar_today_outlined),
-                        label: Text(
-                          fechaPago == null
-                              ? 'Filtrar por fecha de pago'
-                              : Formatos.fecha(fechaPago!),
+                            actualizarFiltros(() => fechaPago = fecha);
+                          },
+                          icon: const Icon(Icons.calendar_today_outlined),
+                          label: Text(
+                            fechaPago == null
+                                ? 'Filtrar por fecha de pago'
+                                : Formatos.fecha(fechaPago!),
+                          ),
                         ),
-                      ),
-                      if (fechaPago != null)
-                        IconButton(
-                          tooltip: 'Quitar filtro de fecha',
-                          onPressed: () =>
-                              actualizarFiltros(() => fechaPago = null),
-                          icon: const Icon(Icons.close),
-                        ),
-                    ],
+                        if (fechaPago != null)
+                          IconButton(
+                            tooltip: 'Quitar filtro de fecha',
+                            onPressed: () =>
+                                actualizarFiltros(() => fechaPago = null),
+                            icon: const Icon(Icons.close),
+                          ),
+                      ],
+                    ),
                   ),
                   Expanded(
                     child: StreamBuilder<List<Pago>>(

@@ -11,6 +11,7 @@ import 'nuevo_pedido_screen.dart';
 import 'pedidos_screen.dart';
 import 'cocina_screen.dart';
 import 'caja_screen.dart';
+import 'carrito_menu_screen.dart';
 import 'reportes_screen.dart';
 import 'seleccionar_pedido_screen.dart';
 import 'pedido_detalle_screen.dart';
@@ -30,6 +31,8 @@ class _PrincipalScreenState extends State<PrincipalScreen> {
   Pedido? _pedidoDetalle;
   Platillo? _platilloEditando;
   int _paginaRegresoPlatillo = 2;
+  final List<CarritoPendiente> _carritosPendientes = [];
+  CarritoPendiente? _carritoSeleccionado;
 
   void _seleccionarPagina(int indice) {
     setState(() {
@@ -37,6 +40,7 @@ class _PrincipalScreenState extends State<PrincipalScreen> {
       _pedidoEditando = null;
       _pedidoDetalle = null;
       _platilloEditando = null;
+      _carritoSeleccionado = null;
 
       if (indice == 3) {
         _paginaRegresoPlatillo = 2;
@@ -49,6 +53,14 @@ class _PrincipalScreenState extends State<PrincipalScreen> {
       paginaSeleccionada = 7;
       _pedidoEditando = pedido;
       _pedidoDetalle = null;
+    });
+  }
+
+  void _confirmarCarrito(CarritoPendiente carrito) {
+    if (!mounted) return;
+    setState(() {
+      _carritosPendientes.remove(carrito);
+      if (_carritoSeleccionado == carrito) _carritoSeleccionado = null;
     });
   }
 
@@ -108,11 +120,26 @@ class _PrincipalScreenState extends State<PrincipalScreen> {
       case 4:
         return const MesasScreen();
       case 5:
-      case 6:
         return NuevoPedidoScreen(
-          mostrarCarrito: paginaSeleccionada == 6,
-          onVerCarrito: () => _seleccionarPagina(6),
-          onVolverAlPedido: () => _seleccionarPagina(5),
+          onGuardarCarrito: (carrito) {
+            setState(() => _carritosPendientes.add(carrito));
+          },
+        );
+      case 6:
+        final carrito = _carritoSeleccionado;
+        if (carrito != null) {
+          return NuevoPedidoScreen(
+            carritoPendiente: carrito,
+            onVolverAlPedido: () => setState(() => _carritoSeleccionado = null),
+            onPedidoGuardado: () => _confirmarCarrito(carrito),
+          );
+        }
+        return CarritoMenuScreen(
+          carritos: _carritosPendientes,
+          onNuevoPedido: () => _seleccionarPagina(5),
+          onAbrirCarrito: (carrito) {
+            setState(() => _carritoSeleccionado = carrito);
+          },
         );
       case 7:
         return PedidosScreen(
@@ -148,6 +175,7 @@ class _PrincipalScreenState extends State<PrincipalScreen> {
           MenuLateral(
             paginaSeleccionada: paginaSeleccionada,
             onSeleccionar: _seleccionarPagina,
+            carritosPendientes: _carritosPendientes.length,
           ),
           Expanded(
             child: Column(
@@ -192,8 +220,8 @@ class _PrincipalScreenState extends State<PrincipalScreen> {
                     duration: const Duration(milliseconds: 250),
                     child: KeyedSubtree(
                       key: ValueKey(
-                        paginaSeleccionada == 5 || paginaSeleccionada == 6
-                            ? 'nuevo-pedido-y-carrito'
+                        paginaSeleccionada == 6 && _carritoSeleccionado != null
+                            ? _carritoSeleccionado
                             : '$paginaSeleccionada:${_pedidoDetalle?.id ?? _pedidoEditando?.id ?? _platilloEditando?.id ?? ''}',
                       ),
                       child: obtenerPagina(),

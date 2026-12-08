@@ -14,21 +14,40 @@ import '../models/categoria.dart';
 import '../services/categorias_service.dart';
 import '../models/pedido.dart';
 import '../services/detalle_pedidos_service.dart';
-import 'carrito_menu_screen.dart';
+
+class CarritoPendiente {
+  final String? mesaId;
+  final int? numeroMesa;
+  final String cliente;
+  final int cantidadPersonas;
+  final String observaciones;
+  final Map<String, int> platillos;
+  String descuento = '0';
+  bool confirmando = false;
+
+  CarritoPendiente({
+    required this.mesaId,
+    required this.numeroMesa,
+    required this.cliente,
+    required this.cantidadPersonas,
+    required this.observaciones,
+    required Map<String, int> platillos,
+  }) : platillos = Map.of(platillos);
+}
 
 class NuevoPedidoScreen extends StatefulWidget {
   final Pedido? pedidoEditar;
   final VoidCallback? onPedidoGuardado;
-  final bool mostrarCarrito;
-  final VoidCallback? onVerCarrito;
+  final CarritoPendiente? carritoPendiente;
+  final ValueChanged<CarritoPendiente>? onGuardarCarrito;
   final VoidCallback? onVolverAlPedido;
 
   const NuevoPedidoScreen({
     super.key,
     this.pedidoEditar,
     this.onPedidoGuardado,
-    this.mostrarCarrito = false,
-    this.onVerCarrito,
+    this.carritoPendiente,
+    this.onGuardarCarrito,
     this.onVolverAlPedido,
   });
 
@@ -57,11 +76,14 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
   String _categoriaSeleccionada = '';
 
   // Guarda el ID de cada platillo y su cantidad.
-  final Map<String, int> _carrito = {};
+  late final Map<String, int> _carrito =
+      widget.carritoPendiente?.platillos ?? {};
 
   bool _pedidoNuevoParaLlevar = false;
   bool get _esParaLlevar =>
       widget.pedidoEditar?.esParaLlevar ?? _pedidoNuevoParaLlevar;
+
+  bool get _mostrarCarrito => widget.carritoPendiente != null;
 
   bool _guardando = false;
   bool _cargandoEdicion = false;
@@ -71,6 +93,16 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
     super.initState();
 
     final pedido = widget.pedidoEditar;
+    final pendiente = widget.carritoPendiente;
+
+    if (pendiente != null) {
+      _mesaId = pendiente.mesaId;
+      _pedidoNuevoParaLlevar = pendiente.mesaId == null;
+      _clienteController.text = pendiente.cliente;
+      _personasController.text = pendiente.cantidadPersonas.toString();
+      _observacionesController.text = pendiente.observaciones;
+      _descuentoController.text = pendiente.descuento;
+    }
 
     if (pedido != null) {
       _mesaId = pedido.esParaLlevar ? null : pedido.mesaId;
@@ -213,7 +245,12 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
     List<Platillo> platillos,
     List<Mesa> mesas,
   ) async {
-    if (_guardando || _formKey.currentState?.validate() == false) return;
+    final pendiente = widget.carritoPendiente;
+    if (_guardando ||
+        pendiente?.confirmando == true ||
+        _formKey.currentState?.validate() == false) {
+      return;
+    }
 
     if (!_esParaLlevar && _mesaId == null) {
       _mostrarMensaje('Selecciona una mesa.', error: true);
@@ -237,17 +274,19 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
       return;
     }
 
-    final errorPersonas = mesaSeleccionada == null
-        ? Validaciones.validarCantidad(_personasController.text)
-        : Validaciones.validarCantidadPersonas(
-            _personasController.text,
-            capacidadMesa: mesaSeleccionada.capacidad,
-          );
-    if (errorPersonas != null) {
-      _mostrarMensaje(errorPersonas, error: true);
-      return;
+    if (mesaSeleccionada != null) {
+      final errorPersonas = Validaciones.validarCantidadPersonas(
+        _personasController.text,
+        capacidadMesa: mesaSeleccionada.capacidad,
+      );
+      if (errorPersonas != null) {
+        _mostrarMensaje(errorPersonas, error: true);
+        return;
+      }
     }
-    final cantidadPersonas = int.parse(_personasController.text.trim());
+    final cantidadPersonas = _esParaLlevar
+        ? (widget.pedidoEditar?.cantidadPersonas ?? 1)
+        : int.parse(_personasController.text.trim());
     final textoDescuento = _descuentoController.text.trim();
     final montoDescuento = textoDescuento.isEmpty
         ? 0.0
@@ -308,7 +347,11 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
       return;
     }
 
-    setState(() => _guardando = true);
+    final onPedidoGuardado = widget.onPedidoGuardado;
+    setState(() {
+      _guardando = true;
+      if (pendiente != null) pendiente.confirmando = true;
+    });
 
     try {
       if (widget.pedidoEditar == null) {
@@ -329,6 +372,11 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
           descuento: descuento,
           observaciones: _observacionesController.text.trim(),
         );
+      }
+      if (pendiente != null) {
+        _mostrarMensaje('Pedido registrado correctamente.');
+        onPedidoGuardado?.call();
+        return;
       }
       if (!mounted) return;
 
@@ -351,6 +399,7 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
 
       _mostrarMensaje('¡Pedido registrado correctamente!');
     } catch (e) {
+      if (pendiente != null) pendiente.confirmando = false;
       if (!mounted) return;
 
       setState(() => _guardando = false);
@@ -492,11 +541,7 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
       );
     }
 
-    if (widget.mostrarCarrito) {
-      if (_carrito.isEmpty) {
-        return CarritoMenuScreen(onNuevoPedido: widget.onVolverAlPedido);
-      }
-
+    if (_mostrarCarrito) {
       return SingleChildScrollView(
         key: const ValueKey('carrito'),
         padding: const EdgeInsets.all(24),
@@ -504,7 +549,8 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
       );
     }
 
-    return SingleChildScrollView(
+    final guardarCarrito = widget.onGuardarCarrito;
+    final formulario = SingleChildScrollView(
       key: const ValueKey('pedido'),
       padding: const EdgeInsets.all(24),
       child: Form(
@@ -521,18 +567,76 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
               categoriasActivas,
               categoriaSeleccionada,
             ),
-            const SizedBox(height: 24),
-            if (widget.onVerCarrito == null)
-              _seccionResumen(seleccionados, todosLosPlatillos, mesas)
-            else
-              Align(
+            if (guardarCarrito == null) ...[
+              const SizedBox(height: 24),
+              _seccionResumen(seleccionados, todosLosPlatillos, mesas),
+            ],
+          ],
+        ),
+      ),
+    );
+
+    if (guardarCarrito == null) return formulario;
+
+    return Column(
+      children: [
+        Expanded(child: formulario),
+        Material(
+          color: AppColors.charcoal800,
+          child: Container(
+            decoration: const BoxDecoration(
+              border: Border(top: BorderSide(color: AppColors.border)),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+            child: SafeArea(
+              top: false,
+              child: Align(
                 alignment: Alignment.centerRight,
                 child: ElevatedButton.icon(
                   onPressed: _guardando || _carrito.isEmpty
                       ? null
                       : () {
                           if (_formKey.currentState!.validate()) {
-                            widget.onVerCarrito!();
+                            final mesa = _esParaLlevar
+                                ? null
+                                : mesasDisponibles
+                                      .where((mesa) => mesa.id == _mesaId)
+                                      .firstOrNull;
+                            if (!_esParaLlevar && mesa == null) {
+                              _mostrarMensaje(
+                                'Selecciona una mesa disponible.',
+                                error: true,
+                              );
+                              return;
+                            }
+                            guardarCarrito(
+                              CarritoPendiente(
+                                mesaId: mesa?.id,
+                                numeroMesa: mesa?.numero,
+                                cliente: _clienteController.text.trim(),
+                                cantidadPersonas: _esParaLlevar
+                                    ? 1
+                                    : int.parse(
+                                        _personasController.text.trim(),
+                                      ),
+                                observaciones: _observacionesController.text
+                                    .trim(),
+                                platillos: _carrito,
+                              ),
+                            );
+                            _formKey.currentState!.reset();
+                            setState(() {
+                              _carrito.clear();
+                              _mesaId = null;
+                              _pedidoNuevoParaLlevar = false;
+                              _clienteController.clear();
+                              _personasController.text = '2';
+                              _observacionesController.clear();
+                              _busquedaController.clear();
+                              _busqueda = '';
+                              _categoriaSeleccionada = '';
+                            });
+                            _mostrarMensaje('Carrito guardado.');
                           } else {
                             _mostrarMensaje(
                               'Completa correctamente los datos del pedido.',
@@ -541,12 +645,24 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
                           }
                         },
                   icon: const Icon(Icons.shopping_cart_outlined),
-                  label: Text('Revisar carrito ($_cantidadArticulos)'),
+                  label: Text('Guardar carrito ($_cantidadArticulos)'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.gold500,
+                    foregroundColor: AppColors.charcoal950,
+                    disabledBackgroundColor: AppColors.charcoal600,
+                    disabledForegroundColor: AppColors.textSecondary,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 16,
+                    ),
+                    textStyle: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
                 ),
               ),
-          ],
+            ),
+          ),
         ),
-      ),
+      ],
     );
   }
 
@@ -655,32 +771,34 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
               ),
             ),
           ),
-          const SizedBox(height: 16),
-          TextFormField(
-            controller: _personasController,
-            keyboardType: TextInputType.number,
-            style: const TextStyle(color: AppColors.white),
-            decoration: _decoracion('Cantidad de personas').copyWith(
-              prefixIcon: const Icon(
-                Icons.groups_outlined,
-                color: AppColors.gold400,
+          if (!_esParaLlevar) ...[
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _personasController,
+              keyboardType: TextInputType.number,
+              style: const TextStyle(color: AppColors.white),
+              decoration: _decoracion('Cantidad de personas').copyWith(
+                prefixIcon: const Icon(
+                  Icons.groups_outlined,
+                  color: AppColors.gold400,
+                ),
               ),
+              validator: (valor) {
+                final mesaSeleccionada = mesasDisponibles
+                    .where((mesa) => mesa.id == _mesaId)
+                    .firstOrNull;
+
+                if (mesaSeleccionada == null) {
+                  return Validaciones.validarCantidad(valor);
+                }
+
+                return Validaciones.validarCantidadPersonas(
+                  valor,
+                  capacidadMesa: mesaSeleccionada.capacidad,
+                );
+              },
             ),
-            validator: (valor) {
-              final mesaSeleccionada = mesasDisponibles
-                  .where((mesa) => mesa.id == _mesaId)
-                  .firstOrNull;
-
-              if (_esParaLlevar || mesaSeleccionada == null) {
-                return Validaciones.validarCantidad(valor);
-              }
-
-              return Validaciones.validarCantidadPersonas(
-                valor,
-                capacidadMesa: mesaSeleccionada.capacidad,
-              );
-            },
-          ),
+          ],
           const SizedBox(height: 16),
           TextFormField(
             controller: _observacionesController,
@@ -883,14 +1001,12 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
     final mesa = mesas.where((mesa) => mesa.id == _mesaId).firstOrNull;
 
     return _panel(
-      titulo: widget.mostrarCarrito
-          ? 'Carrito y confirmación'
-          : 'Resumen del pedido',
+      titulo: _mostrarCarrito ? 'Carrito y confirmación' : 'Resumen del pedido',
       icono: Icons.shopping_bag_outlined,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (widget.mostrarCarrito) ...[
+          if (_mostrarCarrito) ...[
             Text(
               _esParaLlevar
                   ? 'Para llevar'
@@ -908,7 +1024,7 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
             TextButton.icon(
               onPressed: _guardando ? null : widget.onVolverAlPedido,
               icon: const Icon(Icons.arrow_back),
-              label: const Text('Volver al pedido'),
+              label: const Text('Volver a carritos pendientes'),
             ),
           ],
           if (seleccionados.isEmpty)
@@ -939,10 +1055,10 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
                         style: const TextStyle(color: AppColors.white),
                       ),
                     ),
-                    if (widget.mostrarCarrito) ...[
+                    if (_mostrarCarrito) ...[
                       IconButton(
                         tooltip: 'Quitar una unidad',
-                        onPressed: _guardando
+                        onPressed: _guardando || _cantidadArticulos <= 1
                             ? null
                             : () => _quitarPlatillo(platillo),
                         icon: const Icon(Icons.remove_circle_outline),
@@ -1010,7 +1126,10 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
             controller: _descuentoController,
             enabled: !_guardando,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            onChanged: (_) => setState(() {}),
+            onChanged: (valor) => setState(() {
+              final pendiente = widget.carritoPendiente;
+              if (pendiente != null) pendiente.descuento = valor;
+            }),
             decoration: _decoracion('Descuento (L)').copyWith(
               prefixIcon: const Icon(
                 Icons.discount_outlined,

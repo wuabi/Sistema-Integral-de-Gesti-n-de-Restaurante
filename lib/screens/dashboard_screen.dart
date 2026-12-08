@@ -276,25 +276,6 @@ class DashboardScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Row(
-                  children: [
-                    SizedBox(
-                      width: 40,
-                      child: Divider(color: AppColors.gold500, thickness: 3),
-                    ),
-                    SizedBox(width: 12),
-                    Text(
-                      'PARRILLA DE AUTOR • HONDURAS',
-                      style: TextStyle(
-                        color: AppColors.gold400,
-                        fontSize: 10,
-                        letterSpacing: 2,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 22),
                 const Text(
                   'El Arte de la',
                   style: TextStyle(

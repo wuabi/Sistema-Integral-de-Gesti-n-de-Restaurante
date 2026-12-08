@@ -1,14 +1,66 @@
 import 'package:flutter/material.dart';
 
 import '../utils/app_colors.dart';
+import 'nuevo_pedido_screen.dart';
 
 class CarritoMenuScreen extends StatelessWidget {
-  final VoidCallback? onNuevoPedido;
+  final List<CarritoPendiente> carritos;
+  final VoidCallback onNuevoPedido;
+  final ValueChanged<CarritoPendiente> onAbrirCarrito;
 
-  const CarritoMenuScreen({super.key, required this.onNuevoPedido});
+  const CarritoMenuScreen({
+    super.key,
+    required this.carritos,
+    required this.onNuevoPedido,
+    required this.onAbrirCarrito,
+  });
 
   @override
   Widget build(BuildContext context) {
+    if (carritos.isNotEmpty) {
+      return ListView.separated(
+        padding: const EdgeInsets.all(24),
+        itemCount: carritos.length,
+        separatorBuilder: (context, index) => const SizedBox(height: 12),
+        itemBuilder: (context, index) {
+          final carrito = carritos[index];
+          final destino = carrito.mesaId == null
+              ? 'Para llevar'
+              : 'Mesa ${carrito.numeroMesa}';
+          final cantidad = carrito.platillos.values.fold(
+            0,
+            (total, unidades) => total + unidades,
+          );
+          return Material(
+            color: AppColors.charcoal800,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: const BorderSide(color: AppColors.border),
+            ),
+            child: ListTile(
+              leading: const Icon(
+                Icons.shopping_cart_outlined,
+                color: AppColors.gold400,
+              ),
+              title: Text(
+                carrito.cliente.isEmpty ? 'Consumidor Final' : carrito.cliente,
+                style: const TextStyle(color: AppColors.white),
+              ),
+              subtitle: Text(
+                '$destino · $cantidad ${cantidad == 1 ? 'unidad' : 'unidades'}',
+                style: const TextStyle(color: AppColors.textSecondary),
+              ),
+              trailing: const Icon(
+                Icons.chevron_right,
+                color: AppColors.gold400,
+              ),
+              onTap: () => onAbrirCarrito(carrito),
+            ),
+          );
+        },
+      );
+    }
+
     return Scaffold(
       backgroundColor: AppColors.charcoal950,
       body: Center(

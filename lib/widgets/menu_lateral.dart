@@ -5,11 +5,13 @@ import '../utils/app_colors.dart';
 class MenuLateral extends StatelessWidget {
   final int paginaSeleccionada;
   final Function(int) onSeleccionar;
+  final int carritosPendientes;
 
   const MenuLateral({
     super.key,
     required this.paginaSeleccionada,
     required this.onSeleccionar,
+    this.carritosPendientes = 0,
   });
 
   static const List<Map<String, dynamic>> opciones = [
@@ -129,12 +131,19 @@ class MenuLateral extends StatelessWidget {
                       ),
                       child: Row(
                         children: [
-                          Icon(
-                            opcion['icono'] as IconData,
-                            size: 19,
-                            color: seleccionado
-                                ? AppColors.gold400
-                                : AppColors.textSecondary,
+                          Badge.count(
+                            count: carritosPendientes,
+                            isLabelVisible:
+                                index == 6 && carritosPendientes > 0,
+                            backgroundColor: AppColors.gold500,
+                            textColor: AppColors.charcoal950,
+                            child: Icon(
+                              opcion['icono'] as IconData,
+                              size: 19,
+                              color: seleccionado
+                                  ? AppColors.gold400
+                                  : AppColors.textSecondary,
+                            ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
