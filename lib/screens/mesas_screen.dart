@@ -542,6 +542,7 @@ class _MesasScreenState extends State<MesasScreen> {
         SizedBox(
           width: 210,
           child: DropdownButtonFormField<int>(
+            isExpanded: true,
             key: ValueKey(_capacidadMinima),
             initialValue: _capacidadMinima,
             dropdownColor: AppColors.charcoal700,
@@ -550,7 +551,14 @@ class _MesasScreenState extends State<MesasScreen> {
               prefixIcon: Icon(Icons.people_outline, color: AppColors.gold400),
             ),
             items: const [
-              DropdownMenuItem(value: 0, child: Text('Cualquier capacidad')),
+              DropdownMenuItem(
+                value: 0,
+                child: Text(
+                  'Cualquier capacidad',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
               DropdownMenuItem(value: 2, child: Text('2 o más personas')),
               DropdownMenuItem(value: 4, child: Text('4 o más personas')),
               DropdownMenuItem(value: 6, child: Text('6 o más personas')),
