@@ -32,34 +32,57 @@ class CategoriasService {
   }
 
   // Agregar categoría.
-  Future<void> agregarCategoria(Categoria categoria) async {
-    await _validarNombreUnico(categoria);
-    await _coleccion.add(categoria.toMap());
+  Future<void> agregarCategoria(Categoria categoria) {
+    return _guardarCategoria(categoria, esEdicion: false);
   }
 
   // Actualizar categoría.
-  Future<void> actualizarCategoria(Categoria categoria) async {
-    await _validarNombreUnico(categoria);
-    await _coleccion.doc(categoria.id).update(categoria.toMap());
+  Future<void> actualizarCategoria(Categoria categoria) {
+    return _guardarCategoria(categoria, esEdicion: true);
   }
 
-  Future<void> _validarNombreUnico(Categoria categoria) async {
+  Future<void> _guardarCategoria(
+    Categoria categoria, {
+    required bool esEdicion,
+  }) async {
     final nombre = categoria.nombre.trim().toLowerCase();
     if (nombre.isEmpty) {
       throw Exception('El nombre de la categoría es obligatorio.');
     }
 
-    final resultado = await _coleccion.get();
-    for (final documento in resultado.docs) {
-      if (documento.id == categoria.id) continue;
-      final nombreExistente = (documento.data()['nombre'] ?? '')
-          .toString()
-          .trim()
-          .toLowerCase();
-      if (nombreExistente == nombre) {
+    final categoriaRef = esEdicion
+        ? _coleccion.doc(categoria.id)
+        : _coleccion.doc();
+    final categorias = await obtenerCategoriasUnaVez();
+    final otrasCategorias = categorias
+        .where((existente) => existente.id != categoriaRef.id)
+        .toList();
+
+    for (final existente in otrasCategorias) {
+      if (existente.nombre.trim().toLowerCase() == nombre) {
         throw Exception('Ya existe una categoría con ese nombre.');
       }
     }
+
+    final posicion = categoria.orden.clamp(1, otrasCategorias.length + 1);
+    final datos = categoria.toMap()..['orden'] = posicion;
+    final lote = FirebaseFirestore.instance.batch();
+    if (esEdicion) {
+      datos.remove('activo');
+      lote.update(categoriaRef, datos);
+    } else {
+      lote.set(categoriaRef, datos);
+    }
+
+    for (var indice = 0; indice < otrasCategorias.length; indice++) {
+      final existente = otrasCategorias[indice];
+      final orden = indice + (indice + 1 < posicion ? 1 : 2);
+      if (existente.orden != orden) {
+        lote.update(_coleccion.doc(existente.id), {'orden': orden});
+      }
+    }
+
+    await lote.commit();
   }
 
   // Cambiar estado.

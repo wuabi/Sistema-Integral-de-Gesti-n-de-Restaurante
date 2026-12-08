@@ -39,9 +39,9 @@ class _MesasScreenState extends State<MesasScreen> {
             .toSet()
             .toList()
           ..sort();
-    final ubicacionController = TextEditingController(
-      text: mesa?.ubicacion ?? '',
-    );
+    String nuevaUbicacion = mesa?.ubicacion ?? '';
+    String? errorGuardado;
+    bool guardando = false;
     String? ubicacionSeleccionada = mesa == null
         ? (ubicacionesExistentes.isEmpty ? otraUbicacion : null)
         : ubicacionesExistentes.contains(mesa.ubicacion.trim())
@@ -50,7 +50,7 @@ class _MesasScreenState extends State<MesasScreen> {
 
     final formulario = GlobalKey<FormState>();
 
-    final resultado = await showDialog<Mesa>(
+    final guardada = await showDialog<bool>(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) {
@@ -95,7 +95,6 @@ class _MesasScreenState extends State<MesasScreen> {
                     ),
                     const SizedBox(height: 15),
                     DropdownButtonFormField<String>(
-                      key: ValueKey(ubicacionSeleccionada),
                       initialValue: ubicacionSeleccionada,
                       isExpanded: true,
                       dropdownColor: AppColors.charcoal700,
@@ -121,9 +120,7 @@ class _MesasScreenState extends State<MesasScreen> {
                         setDialogState(() {
                           if (valor == otraUbicacion &&
                               ubicacionSeleccionada != otraUbicacion) {
-                            ubicacionController.clear();
-                          } else if (valor != null && valor != otraUbicacion) {
-                            ubicacionController.text = valor;
+                            nuevaUbicacion = '';
                           }
                           ubicacionSeleccionada = valor;
                         });
@@ -138,7 +135,8 @@ class _MesasScreenState extends State<MesasScreen> {
                     if (ubicacionSeleccionada == otraUbicacion) ...[
                       const SizedBox(height: 15),
                       TextFormField(
-                        controller: ubicacionController,
+                        initialValue: nuevaUbicacion,
+                        onChanged: (valor) => nuevaUbicacion = valor,
                         decoration: const InputDecoration(
                           labelText: 'Nueva ubicación',
                           hintText: 'Ej. Terraza o salón principal',
@@ -152,59 +150,76 @@ class _MesasScreenState extends State<MesasScreen> {
                         },
                       ),
                     ],
+                    if (errorGuardado != null) ...[
+                      const SizedBox(height: 15),
+                      Text(
+                        errorGuardado!,
+                        style: const TextStyle(color: AppColors.danger),
+                      ),
+                    ],
                   ],
                 ),
               ),
             ),
             actions: [
               TextButton(
-                onPressed: () => Navigator.pop(context),
+                onPressed: guardando ? null : () => Navigator.pop(context),
                 child: const Text('Cancelar'),
               ),
               ElevatedButton(
-                onPressed: () {
-                  if (!formulario.currentState!.validate()) return;
+                onPressed: guardando
+                    ? null
+                    : () async {
+                        if (!formulario.currentState!.validate()) return;
 
-                  final ubicacion = ubicacionSeleccionada == otraUbicacion
-                      ? ubicacionController.text.trim()
-                      : ubicacionSeleccionada!;
+                        final resultado = Mesa(
+                          id: mesa?.id ?? '',
+                          numero: int.parse(numero),
+                          capacidad: int.parse(capacidad),
+                          ubicacion: ubicacionSeleccionada == otraUbicacion
+                              ? nuevaUbicacion.trim()
+                              : ubicacionSeleccionada!,
+                          estado: mesa?.estado ?? 'disponible',
+                          pedidoActualId: mesa?.pedidoActualId,
+                        );
+                        final ruta = ModalRoute.of(context);
+                        setDialogState(() {
+                          guardando = true;
+                          errorGuardado = null;
+                        });
 
-                  Navigator.pop(
-                    context,
-                    Mesa(
-                      id: mesa?.id ?? '',
-                      numero: int.parse(numero),
-                      capacidad: int.parse(capacidad),
-                      ubicacion: ubicacion,
-                      estado: mesa?.estado ?? 'disponible',
-                      pedidoActualId: mesa?.pedidoActualId,
-                    ),
-                  );
-                },
-                child: const Text('Guardar'),
+                        try {
+                          if (mesa == null) {
+                            await _servicio.agregarMesa(resultado);
+                          } else {
+                            await _servicio.actualizarMesa(resultado);
+                          }
+                          if (!context.mounted || ruta?.isActive != true) {
+                            return;
+                          }
+                          Navigator.pop(context, true);
+                        } catch (error) {
+                          if (!context.mounted || ruta?.isActive != true) {
+                            return;
+                          }
+                          setDialogState(() {
+                            guardando = false;
+                            errorGuardado = error.toString().replaceFirst(
+                              'Exception: ',
+                              '',
+                            );
+                          });
+                        }
+                      },
+                child: Text(guardando ? 'Guardando…' : 'Guardar'),
               ),
             ],
           );
         },
       ),
     );
-    ubicacionController.dispose();
-
-    if (resultado == null) return;
-
-    try {
-      if (mesa == null) {
-        await _servicio.agregarMesa(resultado);
-      } else {
-        await _servicio.actualizarMesa(resultado);
-      }
-
-      if (!mounted) return;
-
+    if (guardada == true && mounted) {
       _mostrarMensaje('Mesa guardada correctamente.');
-    } catch (e) {
-      if (!mounted) return;
-      _mostrarMensaje(e.toString(), error: true);
     }
   }
 
