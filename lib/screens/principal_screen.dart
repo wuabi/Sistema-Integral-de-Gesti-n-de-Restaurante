@@ -29,6 +29,7 @@ class _PrincipalScreenState extends State<PrincipalScreen> {
   int paginaSeleccionada = 0;
   Pedido? _pedidoEditando;
   Pedido? _pedidoDetalle;
+  String? _pedidoParaCobrarId;
   Platillo? _platilloEditando;
   int _paginaRegresoPlatillo = 2;
   int _paginaRegresoDetalle = 7;
@@ -40,12 +41,20 @@ class _PrincipalScreenState extends State<PrincipalScreen> {
       paginaSeleccionada = indice;
       _pedidoEditando = null;
       _pedidoDetalle = null;
+      _pedidoParaCobrarId = null;
       _platilloEditando = null;
       _carritoSeleccionado = null;
 
       if (indice == 3) {
         _paginaRegresoPlatillo = 2;
       }
+    });
+  }
+
+  void _irACobrarPedido(String pedidoId) {
+    setState(() {
+      paginaSeleccionada = 10;
+      _pedidoParaCobrarId = pedidoId;
     });
   }
 
@@ -153,13 +162,14 @@ class _PrincipalScreenState extends State<PrincipalScreen> {
         return PedidosScreen(
           onEditarPedido: _editarPedido,
           onVerDetalle: _mostrarDetallePedido,
+          onCobrarPedido: _irACobrarPedido,
         );
       case 8:
         return SeleccionarPedidoScreen(onVerDetalle: _mostrarDetallePedido);
       case 9:
         return const CocinaScreen();
       case 10:
-        return const CajaScreen();
+        return CajaScreen(pedidoInicialId: _pedidoParaCobrarId);
       case 11:
         return const ReportesScreen();
       default:

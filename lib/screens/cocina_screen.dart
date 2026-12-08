@@ -18,6 +18,8 @@ class CocinaScreen extends StatefulWidget {
 class _CocinaScreenState extends State<CocinaScreen> {
   final PedidosService _pedidosService = PedidosService();
   final DetallePedidosService _detallesService = DetallePedidosService();
+  late final Stream<List<Pedido>> _pedidosStream = _pedidosService
+      .obtenerPedidos();
 
   final Set<String> _pedidosProcesando = {};
 
@@ -99,7 +101,7 @@ class _CocinaScreenState extends State<CocinaScreen> {
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<List<Pedido>>(
-      stream: _pedidosService.obtenerPedidos(),
+      stream: _pedidosStream,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(

@@ -8,11 +8,13 @@ import '../utils/formatos.dart';
 class PedidosScreen extends StatefulWidget {
   final ValueChanged<Pedido> onEditarPedido;
   final ValueChanged<Pedido> onVerDetalle;
+  final ValueChanged<String> onCobrarPedido;
 
   const PedidosScreen({
     super.key,
     required this.onEditarPedido,
     required this.onVerDetalle,
+    required this.onCobrarPedido,
   });
 
   @override
@@ -25,7 +27,9 @@ class _PedidosScreenState extends State<PedidosScreen> {
 
   String _filtroEstado = 'todos';
   String _busqueda = '';
-  String? _pedidoProcesando;
+  final Set<String> _pedidosProcesando = {};
+  late final Stream<List<Pedido>> _pedidosStream = _pedidosServicio
+      .obtenerPedidos();
 
   @override
   void dispose() {
@@ -156,16 +160,22 @@ class _PedidosScreenState extends State<PedidosScreen> {
 
     if (siguiente == null) return;
 
+    final esEntrega = siguiente == 'entregado';
+    final cliente = pedido.cliente.trim();
+    final nombreCliente = cliente.isEmpty ? 'Consumidor Final' : cliente;
     final confirmado = await _confirmarAccion(
-      titulo: 'Actualizar pedido',
-      mensaje:
-          '¿Deseas cambiar ${pedido.numeroPedido} a "${_nombreEstado(siguiente)}"?',
-      textoBoton: 'Confirmar',
+      titulo: esEntrega ? 'Marcar como entregado' : 'Actualizar pedido',
+      mensaje: esEntrega
+          ? '¿Confirmas que entregaste el pedido de $nombreCliente?'
+          : '¿Deseas cambiar ${pedido.numeroPedido} a "${_nombreEstado(siguiente)}"?',
+      textoBoton: esEntrega ? 'Aceptar' : 'Confirmar',
     );
 
-    if (!mounted || !confirmado) return;
+    if (!mounted || !confirmado || _pedidosProcesando.contains(pedido.id)) {
+      return;
+    }
 
-    setState(() => _pedidoProcesando = pedido.id);
+    setState(() => _pedidosProcesando.add(pedido.id));
 
     try {
       await _pedidosServicio.cambiarEstadoPedido(
@@ -175,7 +185,10 @@ class _PedidosScreenState extends State<PedidosScreen> {
 
       if (!mounted) return;
 
-      setState(() => _pedidoProcesando = null);
+      if (esEntrega) {
+        widget.onCobrarPedido(pedido.id);
+        return;
+      }
 
       _mostrarMensaje(
         'El pedido ${pedido.numeroPedido} ahora está "${_nombreEstado(siguiente)}".',
@@ -183,12 +196,12 @@ class _PedidosScreenState extends State<PedidosScreen> {
     } catch (e) {
       if (!mounted) return;
 
-      setState(() => _pedidoProcesando = null);
-
       _mostrarMensaje(
         e.toString().replaceFirst('Exception: ', ''),
         error: true,
       );
+    } finally {
+      if (mounted) setState(() => _pedidosProcesando.remove(pedido.id));
     }
   }
 
@@ -258,7 +271,8 @@ class _PedidosScreenState extends State<PedidosScreen> {
       return;
     }
 
-    setState(() => _pedidoProcesando = pedido.id);
+    if (_pedidosProcesando.contains(pedido.id)) return;
+    setState(() => _pedidosProcesando.add(pedido.id));
 
     try {
       await _pedidosServicio.cambiarEstadoPedido(
@@ -269,18 +283,16 @@ class _PedidosScreenState extends State<PedidosScreen> {
 
       if (!mounted) return;
 
-      setState(() => _pedidoProcesando = null);
-
       _mostrarMensaje('El pedido ${pedido.numeroPedido} fue cancelado.');
     } catch (e) {
       if (!mounted) return;
-
-      setState(() => _pedidoProcesando = null);
 
       _mostrarMensaje(
         e.toString().replaceFirst('Exception: ', ''),
         error: true,
       );
+    } finally {
+      if (mounted) setState(() => _pedidosProcesando.remove(pedido.id));
     }
   }
 
@@ -295,7 +307,7 @@ class _PedidosScreenState extends State<PedidosScreen> {
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<List<Pedido>>(
-      stream: _pedidosServicio.obtenerPedidos(),
+      stream: _pedidosStream,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return _estadoVacio(
@@ -535,7 +547,7 @@ class _PedidosScreenState extends State<PedidosScreen> {
   Widget _tarjetaPedido(Pedido pedido) {
     final color = _colorEstado(pedido.estado);
     final siguiente = _siguienteEstado(pedido.estado);
-    final procesando = _pedidoProcesando == pedido.id;
+    final procesando = _pedidosProcesando.contains(pedido.id);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
@@ -643,6 +655,16 @@ class _PedidosScreenState extends State<PedidosScreen> {
                         )
                       : const Icon(Icons.arrow_forward, size: 17),
                   label: Text(_nombreSiguienteEstado(siguiente)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.gold500,
+                    foregroundColor: AppColors.charcoal950,
+                  ),
+                ),
+              if (pedido.estado == 'entregado')
+                ElevatedButton.icon(
+                  onPressed: () => widget.onCobrarPedido(pedido.id),
+                  icon: const Icon(Icons.point_of_sale, size: 17),
+                  label: const Text('Ir a cobrar'),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.gold500,
                     foregroundColor: AppColors.charcoal950,

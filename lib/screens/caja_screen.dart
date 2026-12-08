@@ -16,7 +16,9 @@ import '../utils/formatos.dart';
 import '../utils/validaciones.dart';
 
 class CajaScreen extends StatefulWidget {
-  const CajaScreen({super.key});
+  final String? pedidoInicialId;
+
+  const CajaScreen({super.key, this.pedidoInicialId});
 
   @override
   State<CajaScreen> createState() => _CajaScreenState();
@@ -26,6 +28,44 @@ class _CajaScreenState extends State<CajaScreen> {
   final PedidosService _pedidosService = PedidosService();
   final PagosService _pagosService = PagosService();
   final DetallePedidosService _detallesService = DetallePedidosService();
+
+  @override
+  void initState() {
+    super.initState();
+    final pedidoId = widget.pedidoInicialId;
+    if (pedidoId != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _abrirCobroInicial(pedidoId);
+      });
+    }
+  }
+
+  Future<void> _abrirCobroInicial(String pedidoId) async {
+    try {
+      final pedido = await _pedidosService.obtenerPedidoPorId(pedidoId);
+      if (!mounted) return;
+      if (pedido == null || pedido.estado != 'entregado') {
+        _mostrarErrorCobroInicial(
+          'El pedido ya no está disponible para cobrar.',
+        );
+        return;
+      }
+      await _mostrarDialogoPago(pedido);
+    } catch (_) {
+      if (mounted) {
+        _mostrarErrorCobroInicial('No se pudo abrir el cobro del pedido.');
+      }
+    }
+  }
+
+  void _mostrarErrorCobroInicial(String mensaje) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(mensaje),
+        backgroundColor: AppColors.notificationError,
+      ),
+    );
+  }
 
   String _dinero(double cantidad) {
     return Formatos.moneda(cantidad);
@@ -39,20 +79,26 @@ class _CajaScreenState extends State<CajaScreen> {
     String metodoSeleccionado = 'efectivo';
     bool guardando = false;
     final referenciaController = TextEditingController();
+    ModalRoute<String>? rutaPago;
 
     final resultado = await showDialog<String>(
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) {
+        rutaPago = ModalRoute.of<String>(dialogContext);
         return StatefulBuilder(
           builder: (context, actualizarDialogo) {
-            final recibido = double.tryParse(controller.text) ?? 0;
+            final esEfectivo = metodoSeleccionado == 'efectivo';
+            final monto = esEfectivo
+                ? (double.tryParse(controller.text) ?? double.nan)
+                : pedido.total;
+            final recibido = monto.isFinite ? monto : 0.0;
 
             final faltante = recibido < pedido.total
                 ? pedido.total - recibido
                 : 0.0;
 
-            final cambio = metodoSeleccionado == 'efectivo'
+            final cambio = esEfectivo
                 ? Calculos.calcularCambio(
                     montoRecibido: recibido,
                     total: pedido.total,
@@ -177,62 +223,59 @@ class _CajaScreenState extends State<CajaScreen> {
 
                                 actualizarDialogo(() {
                                   metodoSeleccionado = valor;
-
-                                  if (valor != 'efectivo') {
-                                    controller.text = pedido.total
-                                        .toStringAsFixed(2);
-                                  }
                                 });
                               },
                       ),
-                      const SizedBox(height: 18),
-                      const Text(
-                        'Monto recibido (L)',
-                        style: TextStyle(
-                          color: AppColors.white,
-                          fontWeight: FontWeight.w600,
+                      if (esEfectivo) ...[
+                        const SizedBox(height: 18),
+                        const Text(
+                          'Monto recibido (L)',
+                          style: TextStyle(
+                            color: AppColors.white,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 8),
-                      TextField(
-                        controller: controller,
-                        enabled: !guardando,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        inputFormatters: [
-                          FilteringTextInputFormatter.allow(
-                            RegExp(r'^\d*\.?\d{0,2}'),
+                        const SizedBox(height: 8),
+                        TextField(
+                          controller: controller,
+                          enabled: !guardando,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
                           ),
-                        ],
-                        style: const TextStyle(color: AppColors.white),
-                        decoration: InputDecoration(
-                          prefixText: 'L ',
-                          prefixStyle: const TextStyle(
-                            color: AppColors.gold400,
-                          ),
-                          hintText: 'Ingrese el monto recibido',
-                          hintStyle: const TextStyle(
-                            color: AppColors.textSecondary,
-                          ),
-                          filled: true,
-                          fillColor: AppColors.charcoal900,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
-                            borderSide: const BorderSide(
-                              color: AppColors.border,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.allow(
+                              RegExp(r'^\d*\.?\d{0,2}'),
+                            ),
+                          ],
+                          style: const TextStyle(color: AppColors.white),
+                          decoration: InputDecoration(
+                            prefixText: 'L ',
+                            prefixStyle: const TextStyle(
+                              color: AppColors.gold400,
+                            ),
+                            hintText: 'Ingrese el monto recibido',
+                            hintStyle: const TextStyle(
+                              color: AppColors.textSecondary,
+                            ),
+                            filled: true,
+                            fillColor: AppColors.charcoal900,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: const BorderSide(
+                                color: AppColors.border,
+                              ),
                             ),
                           ),
+                          onChanged: (_) {
+                            actualizarDialogo(() {});
+                          },
                         ),
-                        onChanged: (_) {
-                          actualizarDialogo(() {});
-                        },
-                      ),
+                      ],
 
-                      if (metodoSeleccionado == 'efectivo' && faltante > 0) ...[
+                      if (esEfectivo && faltante > 0) ...[
                         const SizedBox(height: 12),
                         Container(
                           width: double.infinity,
@@ -263,7 +306,7 @@ class _CajaScreenState extends State<CajaScreen> {
                         ),
                       ],
 
-                      if (metodoSeleccionado == 'efectivo') ...[
+                      if (esEfectivo) ...[
                         const SizedBox(height: 14),
                         const Text(
                           'Efectivo rápido',
@@ -326,44 +369,39 @@ class _CajaScreenState extends State<CajaScreen> {
                           enabled: !guardando,
                           style: const TextStyle(color: AppColors.white),
                           decoration: const InputDecoration(
-                            hintText: 'Ingrese el número de referencia',
+                            hintText: 'Código de operación',
+                            helperText: 'Búscalo en el comprobante del banco.',
                             prefixIcon: Icon(Icons.receipt_long),
                           ),
                         ),
                       ],
 
-                      const SizedBox(height: 16),
-                      Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: AppColors.charcoal900,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            const Text(
-                              'Cambio',
-                              style: TextStyle(color: AppColors.textSecondary),
-                            ),
-                            Text(
-                              _dinero(cambio),
-                              style: const TextStyle(
-                                color: AppColors.success,
-                                fontSize: 17,
-                                fontWeight: FontWeight.bold,
+                      if (esEfectivo) ...[
+                        const SizedBox(height: 16),
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: AppColors.charcoal900,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              const Text(
+                                'Cambio',
+                                style: TextStyle(
+                                  color: AppColors.textSecondary,
+                                ),
                               ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (metodoSeleccionado != 'efectivo') ...[
-                        const SizedBox(height: 10),
-                        const Text(
-                          'Para tarjeta y transferencia, el monto recibido debe ser igual al total.',
-                          style: TextStyle(
-                            color: AppColors.textSecondary,
-                            fontSize: 11,
+                              Text(
+                                _dinero(cambio),
+                                style: const TextStyle(
+                                  color: AppColors.success,
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
@@ -385,38 +423,23 @@ class _CajaScreenState extends State<CajaScreen> {
                   onPressed: guardando
                       ? null
                       : () async {
-                          final monto = double.tryParse(controller.text);
+                          if (esEfectivo) {
+                            final errorMonto =
+                                Validaciones.validarMontoRecibido(
+                                  montoRecibido: monto,
+                                  total: pedido.total,
+                                );
 
-                          final errorMonto = Validaciones.validarMontoRecibido(
-                            montoRecibido: monto ?? double.nan,
-                            total: metodoSeleccionado == 'efectivo'
-                                ? pedido.total
-                                : 0,
-                          );
-
-                          if (errorMonto != null) {
-                            ScaffoldMessenger.of(dialogContext).showSnackBar(
-                              SnackBar(
-                                content: Text(errorMonto),
-                                backgroundColor: AppColors.notificationError,
-                                behavior: SnackBarBehavior.floating,
-                              ),
-                            );
-                            return;
-                          }
-
-                          final montoValido = monto!;
-
-                          if (metodoSeleccionado != 'efectivo' &&
-                              (montoValido - pedido.total).abs() > 0.01) {
-                            ScaffoldMessenger.of(dialogContext).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'El monto debe ser igual al total.',
+                            if (errorMonto != null) {
+                              ScaffoldMessenger.of(dialogContext).showSnackBar(
+                                SnackBar(
+                                  content: Text(errorMonto),
+                                  backgroundColor: AppColors.notificationError,
+                                  behavior: SnackBarBehavior.floating,
                                 ),
-                              ),
-                            );
-                            return;
+                              );
+                              return;
+                            }
                           }
 
                           actualizarDialogo(() {
@@ -427,7 +450,7 @@ class _CajaScreenState extends State<CajaScreen> {
                             final idPago = await _pagosService.registrarPago(
                               pedidoId: pedido.id,
                               metodoPago: metodoSeleccionado,
-                              montoRecibido: montoValido,
+                              montoRecibido: monto,
                               referencia: metodoSeleccionado == 'transferencia'
                                   ? referenciaController.text.trim()
                                   : null,
@@ -479,6 +502,7 @@ class _CajaScreenState extends State<CajaScreen> {
       },
     );
 
+    await rutaPago?.completed;
     controller.dispose();
     referenciaController.dispose();
 
