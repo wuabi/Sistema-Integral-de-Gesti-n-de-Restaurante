@@ -14,6 +14,7 @@ import '../models/categoria.dart';
 import '../services/categorias_service.dart';
 import '../models/pedido.dart';
 import '../services/detalle_pedidos_service.dart';
+import '../widgets/platillo_card.dart';
 
 class CarritoPendiente {
   final String? mesaId;
@@ -891,7 +892,7 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
                     crossAxisCount: columnas,
                     crossAxisSpacing: 12,
                     mainAxisSpacing: 12,
-                    mainAxisExtent: 164,
+                    mainAxisExtent: 220,
                   ),
                   itemBuilder: (context, index) {
                     final platillo = disponibles[index];
@@ -924,6 +925,17 @@ class _NuevoPedidoScreenState extends State<NuevoPedidoScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          LayoutBuilder(
+            builder: (context, constraints) {
+              return PlatilloImagen(
+                url: platillo.imagenUrl,
+                width: constraints.maxWidth,
+                height: 74,
+                borderRadius: 8,
+              );
+            },
+          ),
+          const SizedBox(height: 8),
           Text(
             platillo.nombre,
             maxLines: 1,

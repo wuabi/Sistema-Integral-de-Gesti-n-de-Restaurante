@@ -6,6 +6,7 @@ import '../services/categorias_service.dart';
 import '../services/platillos_service.dart';
 import '../utils/app_colors.dart';
 import '../utils/formatos.dart';
+import '../widgets/platillo_card.dart';
 
 class PlatillosScreen extends StatefulWidget {
   final ValueChanged<Platillo> onEditarPlatillo;
@@ -386,7 +387,7 @@ class _PlatillosScreenState extends State<PlatillosScreen> {
                                 crossAxisCount: columnas,
                                 crossAxisSpacing: 16,
                                 mainAxisSpacing: 16,
-                                mainAxisExtent: 245,
+                                mainAxisExtent: 330,
                               ),
                           itemBuilder: (context, index) {
                             final platillo = filtrados[index];
@@ -460,58 +461,65 @@ class _PlatillosScreenState extends State<PlatillosScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Stack(
             children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: AppColors.charcoal700,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(Icons.restaurant, color: AppColors.gold400),
-              ),
-              const Spacer(),
-              PopupMenuButton<String>(
-                color: AppColors.charcoal700,
-                icon: const Icon(
-                  Icons.more_vert,
-                  color: AppColors.textSecondary,
-                ),
-                onSelected: (opcion) {
-                  if (opcion == 'editar') {
-                    widget.onEditarPlatillo(platillo);
-                  } else if (opcion == 'disponibilidad') {
-                    _cambiarDisponibilidad(platillo);
-                  } else if (opcion == 'eliminar') {
-                    _eliminarPlatillo(platillo);
-                  }
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  return PlatilloImagen(
+                    url: platillo.imagenUrl,
+                    width: constraints.maxWidth,
+                    height: 145,
+                    borderRadius: 10,
+                  );
                 },
-                itemBuilder: (context) => [
-                  const PopupMenuItem(
-                    value: 'editar',
-                    child: Text(
-                      'Editar',
-                      style: TextStyle(color: AppColors.white),
-                    ),
+              ),
+              Positioned(
+                top: 6,
+                right: 6,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: AppColors.charcoal950.withValues(alpha: 0.82),
+                    borderRadius: BorderRadius.circular(8),
                   ),
-                  PopupMenuItem(
-                    value: 'disponibilidad',
-                    child: Text(
-                      platillo.disponible
-                          ? 'Marcar no disponible'
-                          : 'Marcar disponible',
-                      style: const TextStyle(color: AppColors.white),
-                    ),
+                  child: PopupMenuButton<String>(
+                    color: AppColors.charcoal700,
+                    icon: const Icon(Icons.more_vert, color: AppColors.white),
+                    onSelected: (opcion) {
+                      if (opcion == 'editar') {
+                        widget.onEditarPlatillo(platillo);
+                      } else if (opcion == 'disponibilidad') {
+                        _cambiarDisponibilidad(platillo);
+                      } else if (opcion == 'eliminar') {
+                        _eliminarPlatillo(platillo);
+                      }
+                    },
+                    itemBuilder: (context) => [
+                      const PopupMenuItem(
+                        value: 'editar',
+                        child: Text(
+                          'Editar',
+                          style: TextStyle(color: AppColors.white),
+                        ),
+                      ),
+                      PopupMenuItem(
+                        value: 'disponibilidad',
+                        child: Text(
+                          platillo.disponible
+                              ? 'Marcar no disponible'
+                              : 'Marcar disponible',
+                          style: const TextStyle(color: AppColors.white),
+                        ),
+                      ),
+                      const PopupMenuItem(
+                        value: 'eliminar',
+                        child: Text(
+                          'Eliminar',
+                          style: TextStyle(color: AppColors.danger),
+                        ),
+                      ),
+                    ],
                   ),
-                  const PopupMenuItem(
-                    value: 'eliminar',
-                    child: Text(
-                      'Eliminar',
-                      style: TextStyle(color: AppColors.danger),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ],
           ),
